@@ -152,3 +152,17 @@ no legal ni médica. No se abre ningún endpoint ni se conecta el formulario
 público aún; pendiente conciliación de reembolsos/cambios de estado, seguridad
 de endpoints, privacidad, validación de datos reales y pruebas de concurrencia.
 SQL pendiente de ejecución en Supabase; no se probó en PostgreSQL local.
+
+## Fase 4.3 · Edge Function privada de prueba del formulario
+Después de validar las migraciones 5 y 6 y sus pruebas con rollback, crear
+`hila-formulario-qa` en Hila-dev, conservar JWT activado, desplegar el index.ts
+de la rama. Test POST JSON con x-hila-qa-key y cuerpo
+{"intento_id":"3a79312c-a85f-4993-a89d-06de05911670","numero":1}.
+Esta prueba sí persiste un formulario ficticio marcado QA en esa reserva
+existente. No paga ni crea reservas. Emite, valida, completa y comprueba que
+el token consumido no se pueda validar ni volver a usar. No devuelve el token,
+ni acepta datos de clientes, ni abre CORS. Un participante ya completado
+devuelve 409; si se pierde la respuesta comprobar estado antes de repetir.
+Las llamadas son independientes; el RPC de escritura y consumo es atómico,
+pero una falla de red posterior a la escritura no implica rollback del RPC.
+No es un formulario público. Los tests Node usan mocks; comprobar en Supabase.
