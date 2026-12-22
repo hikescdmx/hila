@@ -104,7 +104,7 @@ Deno.serve(async (req) => {
         }});
     }
     // Una creación puede omitir total_paid_amount. No convertir null a cero:
-    // consultar el estado actual del proveedor y exigir created/created, sin
+    // consultar el estado actual del proveedor y exigir created, sin
     // transacciones de pago y sin importe pagado contradictorio.
     const noTransactions = o => {
       const t=o?.transactions;
@@ -113,7 +113,8 @@ Deno.serve(async (req) => {
       return Object.keys(t).every(k=>k==="payments") &&
         (t.payments==null || Array.isArray(t.payments) && t.payments.length===0);
     };
-    if((order.status_detail!=null && order.status_detail!=="created") || !noTransactions(order)) {
+    const detailCompatible = o => o?.status_detail==null || o.status_detail==="" || o.status_detail==="created";
+    if(!detailCompatible(order) || !noTransactions(order)) {
       return json(502,{ok:false,error:"La creación indica actividad de pago; no continuar"});
     }
     const statusResponse=await fetch("https://api.mercadopago.com/v1/orders/"+encodeURIComponent(order.id),{
@@ -127,17 +128,22 @@ Deno.serve(async (req) => {
       moneda_mxn:current?.currency==="MXN",
       pais_mexico:current?.country_code==="MEX",
       importe_coincide:amountIs(current?.total_amount,total),
-      estado_created:current?.status==="created" && current?.status_detail==="created",
+      estado_created:current?.status==="created",
+      detalle_compatible:detailCompatible(current),
       sin_transacciones:noTransactions(current),
       importe_pagado_compatible:current?.total_paid_amount==null || amountIs(current.total_paid_amount,0)
     };
     if(Object.values(verified).some(v=>!v)) {
-      return json(502,{ok:false,error:"Consulta de orden no valida como prueba pendiente de pago",diagnostico:verified});
+      return json(502,{ok:false,error:"Consulta de orden no valida como prueba pendiente de pago",diagnostico:verified,
+        estado_mp:["created","processed","action_required","processing","failed","refunded","canceled","expired","charged_back"].includes(current?.status)?current.status:"otro_o_ausente",
+        detalle_mp:current?.status_detail==null||current.status_detail===""?"ausente":current.status_detail==="created"?"created":current.status_detail==="accredited"?"accredited":"otro"});
     }
     const checkout=new URL(order.checkout_url);
     if(checkout.origin!=="https://www.mercadopago.com.mx"||checkout.username||checkout.password||
        checkout.pathname!=="/checkout/v1/redirect"||checkout.searchParams.get("order_id")!==order.id) {
-      return json(502,{ok:false,error:"URL de checkout no validada"});
+      return json(502,{ok:false,error:"URL de checkout no validada",diagnostico:{
+        dominio_mexico:checkout.origin==="https://www.mercadopago.com.mx",ruta_checkout:checkout.pathname==="/checkout/v1/redirect",
+        id_coincide:checkout.searchParams.get("order_id")===order.id,sin_credenciales:!checkout.username&&!checkout.password}});
     }
     return json(201,{ok:true,ambiente:"prueba",orden_id:order.id,estado:"created",
       total_mxn:total,checkout_url:checkout.href,reserva_creada:false,pago_confirmado:false,estado_verificado:true});

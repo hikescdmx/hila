@@ -51,7 +51,12 @@ const post=(body={intento_id:id},key=env.HILA_QA_KEY)=>handler(new Request('http
   currentPaid='1000.00';assert.equal((await post()).status,502);currentPaid=undefined;
   currentPayments=[{status:'processed',paid_amount:'1000.00'}];assert.equal((await post()).status,502);currentPayments=[];
   currentStatus='processed';assert.equal((await post()).status,502);currentStatus='created';
-  currentDetail='accredited';assert.equal((await post()).status,502);currentDetail='created';
+  currentDetail='accredited';const contradictory=await post();assert.equal(contradictory.status,502);
+  const diagDetail=await contradictory.json();assert.equal(diagDetail.diagnostico.estado_created,true);assert.equal(diagDetail.diagnostico.detalle_compatible,false);
+  currentDetail=undefined;assert.equal((await post()).status,201);
+  currentDetail='';assert.equal((await post()).status,201);
+  currentDetail='unknown';assert.equal((await post()).status,502);
+  currentDetail='created';
   lookupStatus=404;assert.equal((await post()).status,502);lookupStatus=200;
   missingPaid=false;currentPaid='0.00';assert.equal((await post()).status,201);
   badUrl=true;assert.equal((await post()).status,502);badUrl=false;
