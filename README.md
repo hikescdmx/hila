@@ -21,7 +21,7 @@ Prueba de lógica sin dependencias: `node tests/booking-demo.test.js`. La valida
 - Registro individual con indicador de progreso y realce del participante completado. Las cuatro fichas de experiencia, FAQ y textos del flujo se alinearon con el registro después del pago. Los ajustes de términos y privacidad son borradores para revisión antes del lanzamiento.
 
 ### Registro individual QA conectado (local)
-Descarga y extrae el ZIP de esta rama. Con Python 3 instalado en Windows,
+Descarga y extrae el ZIP de esta rama. En Windows, sin instalar Python,
 ejecuta `iniciar-qa.bat` y abre http://127.0.0.1:5500/registro-qa.html.
 Requiere desplegar la función de QA y emitir un token privado desde Supabase
 (ver supabase/README.md, fase 4.4). No utiliza claves de administración.

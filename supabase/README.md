@@ -176,7 +176,7 @@ individual de 64 caracteres (no CORS como autenticación). Guardar
 false tras la prueba. No exponer la emisión de tokens, no usar claves privadas
 en el cliente. CORS admite únicamente http://127.0.0.1:5500. No abrir desde
 file:// ni permitir origin null. Descargar ZIP de la rama y extraer; en Windows
-ejecutar iniciar-qa.bat si Python 3 está disponible. Abrir
+ejecutar iniciar-qa.bat (PowerShell incluido en Windows; no necesita Python). Abrir
 http://127.0.0.1:5500/registro-qa.html. Usar el token emitido por el SQL Editor
 para el participante pendiente de la primera reserva QA, jamás compartirlo ni
 incluirlo en una URL. El formulario solo muestra y guarda el fixture del

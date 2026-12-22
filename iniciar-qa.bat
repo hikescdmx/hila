@@ -1,17 +1,8 @@
 @echo off
+setlocal
 cd /d "%~dp0"
 echo Abre http://127.0.0.1:5500/registro-qa.html en Chrome.
 echo Para cerrar el servidor presiona Ctrl+C.
-where py >nul 2>nul
-if %errorlevel%==0 (
-  py -3 -m http.server 5500 --bind 127.0.0.1
-) else (
-  where python >nul 2>nul
-  if errorlevel 1 (
-    echo No se encontro Python. Instala Python 3 o usa Live Server en el puerto 5500.
-    pause
-    exit /b 1
-  )
-  python -m http.server 5500 --bind 127.0.0.1
-)
+echo Iniciando servidor local de Windows; no requiere Python.
+"%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoLogo -NoProfile -Command "$ErrorActionPreference='Stop'; $listener=New-Object System.Net.Sockets.TcpListener -ArgumentList ([System.Net.IPAddress]::Loopback),5500; try { $listener.Start(); Write-Host 'Servidor listo: http://127.0.0.1:5500/registro-qa.html'; while($true){ $client=$listener.AcceptTcpClient(); try { $client.ReceiveTimeout=3000; $client.SendTimeout=3000; $stream=$client.GetStream(); $reader=New-Object System.IO.StreamReader -ArgumentList $stream,([System.Text.Encoding]::ASCII); $line=$reader.ReadLine(); for($i=0;$i -lt 64;$i++){ $header=$reader.ReadLine(); if([string]::IsNullOrEmpty($header)){break} }; $file=$null; $type='text/plain; charset=utf-8'; $code='404 Not Found'; if($line -match '^GET /(?:registro-qa\.html)? HTTP/1\.[01]$'){ $file='registro-qa.html'; $type='text/html; charset=utf-8' } elseif($line -match '^GET /hila-registro-qa\.js HTTP/1\.[01]$'){ $file='hila-registro-qa.js'; $type='application/javascript; charset=utf-8' }; if($file -and (Test-Path -LiteralPath $file -PathType Leaf)){ $body=[System.IO.File]::ReadAllBytes((Join-Path (Get-Location).Path $file)); $code='200 OK' } else { $body=[System.Text.Encoding]::UTF8.GetBytes('No encontrado') }; $head=[System.Text.Encoding]::ASCII.GetBytes(('HTTP/1.1 '+$code+[char]13+[char]10+'Content-Type: '+$type+[char]13+[char]10+'Content-Length: '+$body.Length+[char]13+[char]10+'Cache-Control: no-store'+[char]13+[char]10+'X-Content-Type-Options: nosniff'+[char]13+[char]10+'Connection: close'+[char]13+[char]10+[char]13+[char]10)); $stream.Write($head,0,$head.Length); $stream.Write($body,0,$body.Length); $stream.Flush() } catch { Write-Host 'Conexion local cerrada' } finally { $client.Close() } } } catch { Write-Host ('No se pudo iniciar el servidor: '+$_.Exception.Message) } finally { $listener.Stop() }"
 pause
