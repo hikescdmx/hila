@@ -62,9 +62,23 @@ Deno.serve(async req => {
       sin_reembolso:order.refunds==null||Array.isArray(order.refunds)&&order.refunds.length===0
     };
     const approved=Object.values(checks).every(Boolean);
+    // Diagnóstico privado: solo importes numéricos de esta orden QA validada.
+    // No devuelve objeto de proveedor, datos de tarjeta, identidad ni secretos.
+    const pesos=v=>{const n=cents(v);return n==null?null:(n/100).toFixed(2);};
+    const installments=p?.payment_method?.installments;
+    const montos={
+      orden_mxn:pesos(order.total_amount),
+      transaccion_mxn:pesos(p?.amount),
+      pagado_transaccion_mxn:pesos(p?.paid_amount),
+      pagado_total_mxn:pesos(order.total_paid_amount),
+      confirmado_mxn:pesos(p?.confirmed_amount),
+      mensualidad_mxn:pesos(p?.installment_amount),
+      mensualidades:Number.isInteger(installments)&&installments>=1&&installments<=120?installments:null,
+      tarjeta_credito:p?.payment_method?.type==="credit_card"
+    };
     return json(200,{ok:true,ambiente:"prueba",orden_id:input.orden_id,
       estado_mp:["created","processed","action_required","processing","failed","refunded","canceled","expired","charged_back"].includes(order.status)?order.status:"otro",
-      total_mxn:"1000.00",pago_prueba_verificado:approved,diagnostico:checks,
+      total_mxn:"1000.00",pago_prueba_verificado:approved,diagnostico:checks,montos,
       reserva_creada:false,formularios_habilitados:false});
   }catch{return json(502,{ok:false,error:"No fue posible validar la orden"});}
 });

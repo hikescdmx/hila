@@ -14,6 +14,10 @@ const post=(body={orden_id:orderId,intento_id:id},key=env.HILA_QA_KEY)=>handler(
   assert.equal((await post(undefined,'wrong')).status,403);
   assert.equal((await post({orden_id:'ORDLIVE1',intento_id:id})).status,400);assert.equal(calls,0);
   const good=await(await post()).json();assert.equal(good.pago_prueba_verificado,true);assert.equal(good.formularios_habilitados,false);assert(!JSON.stringify(good).includes('never return'));
+  response={...base,total_paid_amount:'1079.10',transactions:{payments:[{status:'processed',status_detail:'accredited',amount:'1000.00',paid_amount:'1079.10',confirmed_amount:'1000.00',installment_amount:'359.70',payment_method:{type:'credit_card',installments:3,token:'never return secret'}}]}};
+  const finance=await(await post()).json();assert.equal(finance.pago_prueba_verificado,false);
+  assert.deepEqual(finance.montos,{orden_mxn:'1000.00',transaccion_mxn:'1000.00',pagado_transaccion_mxn:'1079.10',pagado_total_mxn:'1079.10',confirmado_mxn:'1000.00',mensualidad_mxn:'359.70',mensualidades:3,tarjeta_credito:true});
+  assert(!JSON.stringify(finance).includes('never return secret'));
   response={...base,total_paid_amount:undefined,status_detail:undefined};assert.equal((await(await post()).json()).pago_prueba_verificado,true);
   response={...base,total_paid_amount:'0.00'};assert.equal((await(await post()).json()).pago_prueba_verificado,false);
   response={...base,transactions:{payments:[]}};assert.equal((await(await post()).json()).pago_prueba_verificado,false);
