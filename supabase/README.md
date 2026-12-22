@@ -137,3 +137,18 @@ consumo de tokens en esta fase. La futura escritura requerirá revalidación y
 consumo atómicos, y un mecanismo de conciliación de estados de pago antes de
 producción. No exponer tokens en logs, URLs de analítica ni capturas.
 El SQL requiere prueba real en Supabase; no se ejecutó localmente.
+
+## Fase 4.2 · Registro individual atómico QA
+Después de validar la fase 4.1, aplicar una sola vez
+`migrations/202612220006_hila_completar_participante_qa.sql` y después
+`tests/hila_completar_participante_qa.sql`. Solo en Hila-dev con dos reservas
+QA pagadas, sin fichas ni accesos existentes. El RPC servidor recibe únicamente
+el token; escribe datos ficticios constantes, nunca datos de clientes. Comprueba
+estado del pago persistido, caducidad, reemisión y consumo bajo bloqueo, y guarda
+perfil, salud, contacto y consumo en una misma transacción. La prueba verifica
+un fallo de inserción intermedio con rollback, aislamiento, rechazo de acceso
+reutilizado y revierte todo. La evidencia de consentimiento es ficticia,
+no legal ni médica. No se abre ningún endpoint ni se conecta el formulario
+público aún; pendiente conciliación de reembolsos/cambios de estado, seguridad
+de endpoints, privacidad, validación de datos reales y pruebas de concurrencia.
+SQL pendiente de ejecución en Supabase; no se probó en PostgreSQL local.
