@@ -3,7 +3,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('nod
 const code=fs.readFileSync(path.join(__dirname,'../supabase/functions/hila-crear-pago/index.ts'),'utf8');
 const id='1961de29-845c-448d-8580-c2afb365f198';
 const env={SUPABASE_URL:'https://unzkrabfiwbwovsjsbyj.supabase.co',SUPABASE_SECRET_KEYS:'{"default":"fake-db"}',HILA_QA_KEY:'fake-qa-key-for-unit-test-only-123456789',MP_TEST_ACCESS_TOKEN:'fake-token'};
-let handler, calls=[], sales=false, badPrice=false, live=false, badUrl=false, mpStatus=201;
+let handler, calls=[], sales=false, badPrice=false, live=false, badUrl=false, mpStatus=201, missingPaid=false;
 vm.runInNewContext(code,{Deno:{env:{get:k=>env[k]},serve:h=>handler=h},URL,Response,AbortSignal,TextDecoder,TextEncoder,crypto,fetch:async(url,options)=>{
   const u=new URL(url);calls.push(u.pathname);
   if(u.pathname==='/rest/v1/salidas'){
@@ -21,7 +21,7 @@ vm.runInNewContext(code,{Deno:{env:{get:k=>env[k]},serve:h=>handler=h},URL,Respo
   assert.equal(body.total_amount,'1000.00');assert.equal(body.processing_mode,'manual');
   assert.equal(body.items[0].unit_price,'1000.00');assert.equal(body.items[0].quantity,1);
   const order=live?'ORDLIVE123':'ORDTST123';
-  return Response.json({id:order,external_reference:body.external_reference,currency:'MXN',country_code:'MEX',status:'created',total_amount:'1000.00',total_paid_amount:'0.00',checkout_url:`https://${badUrl?'evil.example':'www.mercadopago.com.mx'}/checkout/v1/redirect?order_id=${order}`,client_token:'never-return'}, {status:mpStatus});
+  return Response.json({id:order,external_reference:body.external_reference,currency:'MXN',country_code:'MEX',status:'created',total_amount:'1000.00',total_paid_amount:missingPaid?undefined:'0.00',checkout_url:`https://${badUrl?'evil.example':'www.mercadopago.com.mx'}/checkout/v1/redirect?order_id=${order}`,client_token:'never-return'}, {status:mpStatus});
 }});
 const post=(body={intento_id:id},key=env.HILA_QA_KEY)=>handler(new Request('https://example.test',{method:'POST',headers:{'Content-Type':'application/json','x-hila-qa-key':key},body:JSON.stringify(body)}));
 (async()=>{
@@ -37,7 +37,11 @@ const post=(body={intento_id:id},key=env.HILA_QA_KEY)=>handler(new Request('http
   assert.equal(result.total_mxn,'1000.00');assert.equal(result.reserva_creada,false);
   assert.equal(result.pago_confirmado,false);assert(!JSON.stringify(result).includes('never-return'));
   assert.equal((await post()).status,201); // idempotency key checked in mock on every call
-  live=true;assert.equal((await post()).status,502);live=false;
+  live=true;const blocked=await post();assert.equal(blocked.status,502);
+  const diag=await blocked.json();assert.equal(diag.diagnostico.id_de_prueba,false);
+  assert.equal(diag.diagnostico.importe_coincide,true);assert(!JSON.stringify(diag).includes('ORDLIVE123'));live=false;
+  missingPaid=true;const missing=await post();assert.equal(missing.status,502);
+  const miss=await missing.json();assert.equal(miss.diagnostico.pago_cero,false);assert.equal(miss.campos_presentes.pago,false);missingPaid=false;
   badUrl=true;assert.equal((await post()).status,502);badUrl=false;
   mpStatus=401;assert.equal((await post()).status,502);
   console.log('OK: orden QA, acceso privado, importe servidor, idempotencia solicitada, ventas cerradas, entorno y URL validados.');

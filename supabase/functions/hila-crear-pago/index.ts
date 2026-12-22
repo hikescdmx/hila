@@ -83,10 +83,25 @@ Deno.serve(async (req) => {
     const order=await upstream.json();
     // El ejemplo oficial de pruebas usa ORDTST. Falla cerrado ante cualquier
     // orden que no se pueda identificar inequívocamente como la de QA.
-    if(typeof order?.id!=="string"||!/^ORDTST[A-Z0-9]+$/.test(order.id)||
-       order.external_reference!==reference||order.currency!=="MXN"||order.country_code!=="MEX"||
-       order.status!=="created"||Number(order.total_amount)!==Number(total)||Number(order.total_paid_amount)!==0) {
-      return json(502,{ok:false,error:"Orden no validada como prueba sin pagar; no continuar"});
+    const amountIs = (value, expected) =>
+      (typeof value==="string" && /^\d+(?:\.\d{1,2})?$/.test(value) || typeof value==="number" && Number.isFinite(value)) &&
+      Number(value)===Number(expected);
+    // Solo indicadores booleanos, nunca el objeto original, IDs, tokens o URLs.
+    const checks={
+      id_de_prueba:typeof order?.id==="string" && /^ORDTST[A-Z0-9]+$/.test(order.id),
+      referencia_coincide:order?.external_reference===reference,
+      moneda_mxn:order?.currency==="MXN",
+      pais_mexico:order?.country_code==="MEX",
+      estado_created:order?.status==="created",
+      importe_coincide:amountIs(order?.total_amount,total),
+      pago_cero:amountIs(order?.total_paid_amount,0)
+    };
+    if(Object.values(checks).some(v=>!v)) {
+      return json(502,{ok:false,error:"Orden no validada como prueba sin pagar; no continuar",
+        diagnostico:checks,campos_presentes:{
+          moneda:order?.currency!=null,pais:order?.country_code!=null,
+          importe:order?.total_amount!=null,pago:order?.total_paid_amount!=null
+        }});
     }
     const checkout=new URL(order.checkout_url);
     if(checkout.origin!=="https://www.mercadopago.com.mx"||checkout.username||checkout.password||
