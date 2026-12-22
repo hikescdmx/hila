@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src https://unzkrabfiwbwovsjsbyj.supabase.co; form-action 'none'; base-uri 'none'">
+<title>Registro individual de prueba · Hila</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#222;background:#f4f6f1;font:16px/1.5 "Segoe UI",Arial,sans-serif}
+header{background:#fff;border-bottom:1px solid #e2e6df;padding:18px max(24px,calc((100% - 960px)/2));display:flex;align-items:center;justify-content:space-between;gap:12px}
+.brand{font-size:27px;letter-spacing:-2px;font-weight:800;color:#153f2c}.badge{background:#e6f2ea;color:#1f6b45;padding:6px 10px;border-radius:8px;font-weight:700;font-size:13px}
+main{max-width:960px;margin:42px auto;padding:0 20px;display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:22px;align-items:start}
+.card,aside{background:#fff;border:1px solid #e0e5dc;border-radius:24px;padding:28px}aside{position:sticky;top:20px}
+h1{font-size:30px;line-height:1.16;margin:0 0 10px;letter-spacing:-.7px}h2{font-size:19px;margin:0 0 12px}p{color:#58645b;margin:0 0 16px}
+label{display:block;font-size:14px;font-weight:700;margin-top:15px}input{font:inherit;width:100%;padding:12px 14px;border:1px solid #adb9ae;border-radius:12px;margin-top:5px}
+button{display:block;width:100%;font:inherit;font-weight:700;border:0;background:#2e7d4f;color:#fff;padding:15px;border-radius:12px;margin-top:20px;cursor:pointer}button:disabled{opacity:.5;cursor:not-allowed}button:focus-visible,input:focus-visible{outline:2px solid #153f2c;outline-offset:3px}
+.steps{display:flex;gap:7px;margin-bottom:24px}.steps span{height:5px;flex:1;background:#e5e9e4;border-radius:5px}.steps .on{background:#2e7d4f}
+section[hidden]{display:none}.group{margin:20px 0;border:1px solid #dce2d9;border-radius:14px;padding:16px}.group h2{color:#153f2c}.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+dt{font-size:12px;color:#58645b;font-weight:600}dd{margin:2px 0 0;font-weight:600;overflow-wrap:anywhere}.grid div{padding:9px;background:#f5f7f3;border-radius:8px}
+.status{margin:16px 0;font-size:14px;color:#99322b;min-height:21px}.ok{font-size:42px;color:#2e7d4f;font-weight:700}.ack{display:flex;gap:10px;align-items:flex-start;font-weight:400}.ack input{width:18px;height:18px;flex-shrink:0}.aside-row{display:flex;justify-content:space-between;gap:15px;padding:10px 0;border-bottom:1px solid #e5e9e4;font-size:14px}.aside-row strong{color:#153f2c}.small{font-size:12px}
+@media(max-width:690px){main{display:block;margin:20px auto}.card,aside{padding:21px}aside{position:static;margin-top:15px}h1{font-size:26px}.grid{grid-template-columns:1fr}header{padding:12px 20px}}
+</style>
+<script src="hila-registro-qa.js" defer></script>
+</head>
+<body>
+<header><span class="brand">hila.</span><span class="badge">Prueba local</span></header>
+<main>
+<div class="card">
+<div class="steps" aria-hidden="true"><span id="s1" class="on"></span><span id="s2"></span><span id="s3"></span></div>
+<section id="access">
+<h1>Completa tu registro</h1>
+<p>Pega el acceso individual de prueba que generaste para tu reserva. No introduzcas datos reales.</p>
+<label for="token">Acceso de participante</label>
+<input id="token" type="password" maxlength="64" autocomplete="off" spellcheck="false" autocapitalize="none" placeholder="Código privado de 64 caracteres">
+<button id="validate" type="button">Validar acceso</button>
+</section>
+<section id="profile" hidden>
+<h1 id="title">Tu perfil de aventurero</h1>
+<p>Revisa estos datos ficticios. En esta prueba el servidor guarda exclusivamente este perfil de ejemplo; no se puede introducir información personal.</p>
+<div class="group"><h2>Datos personales</h2><dl class="grid">
+<div><dt>Nombre</dt><dd>Aventurero QA</dd></div><div><dt>Apellidos</dt><dd>Prueba ficticia</dd></div>
+<div><dt>Correo</dt><dd>participante@example.test</dd></div><div><dt>Teléfono</dt><dd>0000000000</dd></div>
+</dl></div>
+<div class="group"><h2>Ficha de salud</h2><dl class="grid">
+<div><dt>Seguro médico</dt><dd>No (ficticio)</dd></div><div><dt>Experiencia</dt><dd>Primera vez</dd></div>
+<div><dt>Condición</dt><dd>Buena</dd></div><div><dt>Tipo de sangre</dt><dd>Desconocido</dd></div>
+<div><dt>Estatura</dt><dd>170 cm</dd></div><div><dt>Peso</dt><dd>65 kg</dd></div>
+<div><dt>Padecimientos</dt><dd>Ficticio QA</dd></div><div><dt>Alergias</dt><dd>Ficticio QA</dd></div>
+</dl></div>
+<div class="group"><h2>Contacto de emergencia</h2><dl class="grid"><div><dt>Nombre</dt><dd>Contacto ficticio QA</dd></div><div><dt>Teléfono</dt><dd>0000000001</dd></div></dl></div>
+<label class="ack"><input id="ack" type="checkbox"><span>Confirmo que este registro es exclusivamente de prueba con datos ficticios; no constituye un consentimiento real.</span></label>
+<button id="complete" type="button" disabled>Finalizar registro de prueba</button>
+</section>
+<section id="done" hidden role="status">
+<div class="ok" aria-hidden="true">✓</div><h1>¡Registro completado!</h1><p>Supabase confirmó el registro de prueba. El acceso quedó utilizado y no se puede usar de nuevo.</p><p>No se realizó ningún cobro ni se enviaron correos.</p>
+</section>
+<p id="status" class="status" role="alert" aria-live="polite"></p>
+</div>
+<aside><h2>Tu registro</h2><div class="aside-row"><span>Ambiente</span><strong>Prueba</strong></div><div class="aside-row"><span>Participante</span><strong id="number">—</strong></div><div class="aside-row"><span>Estado</span><strong id="state">Pendiente</strong></div><p class="small" style="margin-top:15px">El pago debe haber sido verificado previamente por Hila. No se usan claves privadas en esta página.</p></aside>
+</main>
+</body></html>

@@ -166,3 +166,21 @@ devuelve 409; si se pierde la respuesta comprobar estado antes de repetir.
 Las llamadas son independientes; el RPC de escritura y consumo es atómico,
 pero una falla de red posterior a la escritura no implica rollback del RPC.
 No es un formulario público. Los tests Node usan mocks; comprobar en Supabase.
+
+## Fase 4.4 · Formulario visual de prueba local
+No modificar checkout público. En Hila-dev crear la Edge Function
+`hila-formulario-local-qa` con index.ts de esta rama. Desactivar JWT del gateway
+únicamente en esta función como en el webhook, porque autentica con el acceso
+individual de 64 caracteres (no CORS como autenticación). Guardar
+`HILA_LOCAL_QA_ENABLED=true` en Edge Function Secrets; quitarlo o cambiarlo a
+false tras la prueba. No exponer la emisión de tokens, no usar claves privadas
+en el cliente. CORS admite únicamente http://127.0.0.1:5500. No abrir desde
+file:// ni permitir origin null. Descargar ZIP de la rama y extraer; en Windows
+ejecutar iniciar-qa.bat si Python 3 está disponible. Abrir
+http://127.0.0.1:5500/registro-qa.html. Usar el token emitido por el SQL Editor
+para el participante pendiente de la primera reserva QA, jamás compartirlo ni
+incluirlo en una URL. El formulario solo muestra y guarda el fixture del
+servidor, no acepta PII; al guardar consume el token. No crea pagos ni reservas.
+El endpoint se debe deshabilitar al terminar; todavía no es producción.
+Pendientes: flujo completo de compra conectado a servidor, entrega de tokens
+por canal seguro, rate limiting y revisión de privacidad y formularios reales.
