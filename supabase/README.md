@@ -122,3 +122,18 @@ Revisar Logs: reserva_registrada=true, registro_participantes=1,
 formularios_habilitados=false. Confirmar las tablas con consulta de lectura
 filtrada por intento. Las pruebas Node verifican el contrato con mocks; falta
 validación de la llamada RPC real desde el webhook alojado.
+
+## Fase 4.1 · Acceso individual QA (base de datos)
+Solo Hila-dev con ventas cerradas y sin reservas reales. Ejecutar una vez
+`migrations/202612220005_hila_acceso_participante_qa.sql` y después
+`tests/hila_acceso_participante_qa.sql` usando las dos reservas QA existentes.
+La instalación no emite tokens; la prueba emite tokens temporales y los revierte.
+Solo servidor puede ejecutar emisión y validación; roles públicos y service_role
+no pueden leer/escribir directamente la tabla de hashes. Los enlaces caducan
+en 24 horas (valor provisional QA), la reemisión invalida el enlace anterior y
+solo se admiten participantes pendientes de una reserva QA pagada con pago
+aprobado persistido. No hay URL pública, envío de email, captura de PII ni
+consumo de tokens en esta fase. La futura escritura requerirá revalidación y
+consumo atómicos, y un mecanismo de conciliación de estados de pago antes de
+producción. No exponer tokens en logs, URLs de analítica ni capturas.
+El SQL requiere prueba real en Supabase; no se ejecutó localmente.
