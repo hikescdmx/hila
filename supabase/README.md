@@ -104,3 +104,21 @@ validación de la orden en servidor, nunca por el navegador. El webhook actual
 sigue siendo de diagnóstico sin escrituras hasta validar esta migración.
 Esta prueba de una plaza de Kayak no implementa ventas reales, pendientes,
 conciliación de pagos tardíos, reembolsos ni tokens de participantes.
+
+## Fase 3.3 · Webhook con registro automático QA
+Después de instalar y validar la fase 3.2, actualizar únicamente
+`hila-webhook/index.ts` con el archivo de esta rama. Mantener JWT desactivado
+solo en este webhook, protegido por la firma HMAC de Mercado Pago. Mantener
+secretos en Supabase y las cuatro ventas cerradas.
+Ahora llama al RPC solo después de consultar la orden acreditada en el
+proveedor. El RPC devuelve una reserva marcada es_prueba, un pago y un
+participante pendiente; no genera enlaces ni recoge datos personales/medicos.
+Si hay reintentos, se reconoce el mismo registro; un error de persistencia
+responde 502 y no declara registro exitoso. No es una conciliación de pagos
+tardíos, cambios de estado, reembolsos ni producción. Las órdenes anteriores
+no se registran retroactivamente salvo nueva notificación válida del proveedor.
+Probar una nueva orden Kayak de 1000 MXN con UUID nuevo y tarjeta de prueba.
+Revisar Logs: reserva_registrada=true, registro_participantes=1,
+formularios_habilitados=false. Confirmar las tablas con consulta de lectura
+filtrada por intento. Las pruebas Node verifican el contrato con mocks; falta
+validación de la llamada RPC real desde el webhook alojado.

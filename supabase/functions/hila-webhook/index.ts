@@ -1,4 +1,4 @@
-// HILA-dev: receptor de notificaciones QA de Orders. Solo diagnóstico, sin escrituras.
+// HILA-dev: receptor de notificaciones QA de Orders. Registra únicamente pagos acreditados de QA. No habilita formularios.
 // Desactivar JWT exclusivamente para esta función después de configurar la firma secreta.
 Deno.serve(async req => {
   const json=(status,body,extra={})=>new Response(JSON.stringify(body),{
@@ -33,7 +33,7 @@ Deno.serve(async req => {
     }
     if(!valid)return json(401,{ok:false,error:"Firma inválida"});
     const report=(data)=>{
-      const body={ok:true,ambiente:"prueba",firma_verificada:true,...data,reserva_creada:false,formularios_habilitados:false};
+      const body={ok:true,ambiente:"prueba",firma_verificada:true,reserva_creada:false,reserva_registrada:false,registro_participantes:0,...data,formularios_habilitados:false};
       console.info(JSON.stringify({evento:"hila_webhook_qa",...body}));
       return json(200,body);
     };
@@ -63,6 +63,27 @@ Deno.serve(async req => {
       p?.status==="processed"&&p?.status_detail==="accredited"&&cents(p?.paid_amount)===100000&&
       (order.total_paid_amount==null||cents(order.total_paid_amount)===100000)&&
       (order.refunds==null||Array.isArray(order.refunds)&&order.refunds.length===0);
-    return report({ignorada:false,pago_prueba_verificado:approved});
+    if(!approved)return report({ignorada:false,pago_prueba_verificado:false});
+    // Solo una orden consultada directamente al proveedor y acreditada llega al RPC.
+    // La referencia enviada por el webhook no es autoridad para vincular la reserva.
+    const intento=order.external_reference.slice("hila-qa-".length);
+    const modern=JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS")||"{}").default;
+    const dbKey=modern || Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+    if(!dbKey)return json(503,{ok:false,firma_verificada:true,pago_prueba_verificado:true,error:"Configuración de registro QA pendiente"});
+    const db=await fetch("https://unzkrabfiwbwovsjsbyj.supabase.co/rest/v1/rpc/hila_registrar_pago_prueba",{
+      method:"POST",redirect:"error",
+      headers:{apikey:dbKey,...(modern?{}:{Authorization:"Bearer "+dbKey}),"Content-Type":"application/json"},
+      body:JSON.stringify({p_intento_id:intento,p_orden_id:orderId,p_monto_centavos:100000}),
+      signal:AbortSignal.timeout(8000)
+    });
+    // Un fallo no confirma registro ni devuelve ACK exitoso: el proveedor puede reintentar.
+    if(db.status!==200)return json(502,{ok:false,firma_verificada:true,pago_prueba_verificado:true,error:"Registro QA pendiente"});
+    const registro=await db.json();
+    if(registro?.reserva_id!==intento||registro.es_prueba!==true||registro.estado!=="pagada"||
+      registro.registro_participantes!==1||registro.formularios_habilitados!==false||
+      typeof registro.reserva_creada!=="boolean"||registro.reintento!==!registro.reserva_creada)
+      return json(502,{ok:false,firma_verificada:true,pago_prueba_verificado:true,error:"Respuesta de registro QA no validada"});
+    return report({ignorada:false,pago_prueba_verificado:true,reserva_registrada:true,
+      reserva_creada:registro.reserva_creada,reintento:registro.reintento,registro_participantes:1});
   }catch{return json(502,{ok:false,error:"No fue posible validar la notificación"});}
 });
