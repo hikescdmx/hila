@@ -2,17 +2,8 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<!-- Google Analytics 4 · Hila (con consentimiento) -->
-<script async src="https://www.googletagmanager.com/gtag/js?id=G-PPXXGSSYZE"></script>
-<script>
-window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}
-(function(){var c=null;try{c=localStorage.getItem('hila-cookies');}catch(e){}
-gtag('consent','default',{analytics_storage:c==='si'?'granted':'denied',ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied'});})();
-gtag('js',new Date());
-gtag('config','G-PPXXGSSYZE',{anonymize_ip:true});
-window.hilaTrack=function(n,p){gtag('event',n,p||{});};
-</script>
-<script defer src="hila-analytics.js"></script>
+<!-- Ambiente de desarrollo: no se envía medición real -->
+<script>window.HILA_DEMO=true;window.hilaTrack=function(){};</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Hila · Experiencias al aire libre desde CDMX</title>
 <meta name="description" content="Vía ferrata, Nevado de Colima, rapel y kayak al amanecer. Salidas desde CDMX con guías certificados. Sal a vivirlo.">
@@ -357,49 +348,17 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape')o(false);});
         </div>
       </div>
       <form class="m-form" id="lq" novalidate style="position: absolute; left: 24px; top: 130px; width: 460px; max-width: calc(100% - 48px); box-sizing: border-box; background: #FFFFFF; border-radius: 28px; box-shadow: 0 10px 40px rgba(0,0,0,0.14); padding: 30px 32px 32px">
-        <div class="lq-nav">
-          <button type="button" class="lq-ar" id="lq-prev" aria-label="Paso anterior"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#222222" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"></path></svg></button>
-          <div class="lq-segs"><button type="button" class="lq-seg on" data-i="0" aria-label="Paso 1: tus datos"><span></span></button><button type="button" class="lq-seg" data-i="1" aria-label="Paso 2: tu plan"><span></span></button><button type="button" class="lq-seg" data-i="2" aria-label="Paso 3: tu seguridad"><span></span></button></div>
-          <button type="button" class="lq-ar" id="lq-next" aria-label="Paso siguiente"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#222222" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"></path></svg></button>
-        </div>
-        <div class="lq-k" id="lq-k">Paso 1 de 3</div>
-
-        <div class="lq-step on" data-s="0">
-          <h2 style="font-weight: 700; font-size: 32px; line-height: 1.15; margin: 6px 0 0; letter-spacing: -0.3px">¡Hola! Antes de la aventura, cuéntanos de ti</h2>
-          <p style="font-size: 16px; line-height: 1.5; color: #6A6A6A; margin: 10px 0 0">Son unas preguntas rápidas para cuidar tu experiencia. Empecemos por lo fácil: ¿cómo te llamas?</p>
-          <div style="margin-top: 20px; border: 1px solid #B0B0B0; border-radius: 12px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr))">
-            <label style="display: flex; flex-direction: column; gap: 2px; padding: 12px 16px; font-size: 12px; font-weight: 700">Nombre<input type="text" placeholder="Tu nombre" id="f-nombre" autocomplete="given-name" style="font: inherit; font-size: 16px; font-weight: 400; border: 0; padding: 4px 0; outline-offset: 4px"></label>
-            <label style="display: flex; flex-direction: column; gap: 2px; padding: 12px 16px; font-size: 12px; font-weight: 700; border-left: 1px solid #B0B0B0">Apellido<input type="text" placeholder="Tu apellido" id="f-apellido" autocomplete="family-name" style="font: inherit; font-size: 16px; font-weight: 400; border: 0; padding: 4px 0; outline-offset: 4px"></label>
-          </div>
-          <div style="margin-top: 12px; border: 1px solid #B0B0B0; border-radius: 12px">
-            <label style="display: flex; flex-direction: column; gap: 2px; padding: 12px 16px; font-size: 12px; font-weight: 700; border-bottom: 1px solid #B0B0B0">Celular<input type="tel" placeholder="55 1234 5678" id="f-cel" autocomplete="tel" style="font: inherit; font-size: 16px; font-weight: 400; border: 0; padding: 4px 0; outline-offset: 4px"></label>
-            <label style="display: flex; flex-direction: column; gap: 2px; padding: 12px 16px; font-size: 12px; font-weight: 700">Correo<input type="email" placeholder="tu@correo.com" id="f-correo" autocomplete="email" style="font: inherit; font-size: 16px; font-weight: 400; border: 0; padding: 4px 0; outline-offset: 4px"></label>
-          </div>
-          <label style="display: flex; align-items: center; gap: 10px; margin-top: 16px; font-size: 15px"><input type="checkbox" id="f-mayor" style="width: 20px; height: 20px; accent-color: #2E7D4F">Confirmo que soy mayor de edad</label>
-        </div>
-
-        <div class="lq-step" data-s="1">
-          <h2 style="font-weight: 700; font-size: 32px; line-height: 1.15; margin: 6px 0 0; letter-spacing: -0.3px">Buenísimo. ¿A dónde vamos?</h2>
-          <p style="font-size: 16px; line-height: 1.5; color: #6A6A6A; margin: 10px 0 6px">Elige una o varias, y cuántas personas van.</p>
+        <div class="lq-k" style="margin-top:0">Tu próxima aventura</div>
+        <h2 style="font-weight:700;font-size:32px;line-height:1.15;margin:6px 0 0;letter-spacing:-.3px">¿A dónde vamos?</h2>
+        <p style="font-size:16px;line-height:1.5;color:#6A6A6A;margin:10px 0 6px">Elige una o varias experiencias. Completarás los datos de cada aventurero después del pago.</p>
           <label class="lq-exp"><input type="checkbox" value="vf" name="lq-exp"><img src="vf1.jpg" alt=""><span><b>Hike + vía ferrata</b><small>2–3 abr · $5,800</small></span></label>
           <label class="lq-exp"><input type="checkbox" value="col" name="lq-exp"><img src="col1.jpg" alt=""><span><b>Nevado de Colima</b><small>9–10 abr · $5,100</small></span></label>
           <label class="lq-exp"><input type="checkbox" value="rap" name="lq-exp"><img src="rap1.jpg" alt=""><span><b>Rapel en Corral de Piedra</b><small>23–24 abr · $4,300</small></span></label>
           <label class="lq-exp"><input type="checkbox" value="kay" name="lq-exp"><img src="kay1.jpg" alt=""><span><b>Kayak al amanecer</b><small>1 may · $1,000</small></span></label>
           <label style="display: flex; flex-direction: column; gap: 2px; padding: 12px 16px; font-size: 12px; font-weight: 700; margin-top: 12px; border: 1px solid #B0B0B0; border-radius: 12px">¿Cuántas personas van?<select id="f-personas" style="font: inherit; font-size: 16px; font-weight: 400; border: 0; padding: 4px 0; outline-offset: 4px; background: #FFFFFF"><option value="1">1 persona (solo yo)</option><option value="2">2 personas</option><option value="3">3 personas</option><option value="4">4 personas</option><option value="5">5 personas</option><option value="6">6 personas</option></select></label>
-        </div>
-
-        <div class="lq-step" data-s="2">
-          <h2 style="font-weight: 700; font-size: 32px; line-height: 1.15; margin: 6px 0 0; letter-spacing: -0.3px">Lo importante: que regreses feliz</h2>
-          <p style="font-size: 16px; line-height: 1.5; color: #6A6A6A; margin: 10px 0 0">Esto solo lo ven las guías y el paramédico.</p>
-          <div class="lq-q">¿Tienes seguro de gastos médicos?</div>
-          <div class="lq-chips" data-k="seguro"><button type="button" class="lq-chip" data-v="Sí" aria-pressed="false">Sí</button><button type="button" class="lq-chip" data-v="No" aria-pressed="false">No</button></div>
-          <div class="lq-q">¿Cómo describirías tu condición física?</div>
-          <div class="lq-chips" data-k="cond"><button type="button" class="lq-chip" data-v="Básica" aria-pressed="false">Básica</button><button type="button" class="lq-chip" data-v="Regular" aria-pressed="false">Regular</button><button type="button" class="lq-chip" data-v="Buena" aria-pressed="false">Buena</button><button type="button" class="lq-chip" data-v="Muy buena" aria-pressed="false">Muy buena</button></div>
-        </div>
-
-        <div class="lq-err" id="lq-err" role="alert"></div>
-        <button type="button" id="f-go" class="glow" style="margin-top: 22px; width: 100%; font: inherit; font-weight: 700; font-size: 17px; background: #2E7D4F; color: #FFFFFF; border: 0; border-radius: 12px; padding: 16px; cursor: pointer">Sigamos</button>
-        <div style="font-size: 13px; color: #6A6A6A; text-align: center; margin-top: 12px">Aún no te cobramos nada. Tus respuestas se guardan mientras avanzas.</div>
+        <p id="lq-err" class="lq-err" role="alert"></p>
+        <button type="submit" id="f-go" class="glow" style="margin-top:22px;width:100%;font:inherit;font-weight:700;font-size:17px;background:#2E7D4F;color:#FFFFFF;border:0;border-radius:12px;padding:16px;cursor:pointer">Continuar a la reserva</button>
+        <div style="font-size:13px;color:#6A6A6A;text-align:center;margin-top:12px">Vista de desarrollo · no se realizan cobros</div>
       </form>
     </div>
   </section>
@@ -703,33 +662,20 @@ if(qf)qf.addEventListener('submit',function(e){e.preventDefault();var ex=qf.quer
   fetch('https://formsubmit.co/ajax/hila.sal.a.vivirlo@gmail.com',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify(data)}).then(function(r){if(!r.ok)throw 0;done();}).catch(function(){
     var body=Object.keys(data).filter(function(k){return k[0]!=='_';}).map(function(k){return k+': '+data[k];}).join('\n');
     location.href='mailto:hila.sal.a.vivirlo@gmail.com?subject='+encodeURIComponent(data._subject)+'&body='+encodeURIComponent(body);done();});});
-// formulario de la landing (3 pasos)
+// Entrada simplificada: solo selección y cantidad; sin información personal.
 var lq=$('lq');
-if(lq){var cur=0,segs=lq.querySelectorAll('.lq-seg'),steps=lq.querySelectorAll('.lq-step'),pics=document.querySelectorAll('.lq-ph img'),err=$('lq-err'),chips={};
-  var tr=function(e,p){if(window.hilaTrack)hilaTrack(e,p||{});};
-  function ok(n){var g=function(i){return $(i);};
-    if(n===0){if(!g('f-nombre').value.trim())return 'Nos falta tu nombre.';if(!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(g('f-correo').value.trim()))return 'Revisa tu correo, ahí te mandamos tu confirmación.';if(!g('f-mayor').checked)return 'Confirma que eres mayor de edad.';}
-    if(n===1&&!lq.querySelector('input[name="lq-exp"]:checked'))return 'Elige al menos una experiencia.';
-    if(n===2&&(!chips.seguro||!chips.cond))return 'Elige una opción en cada pregunta.';
-    return '';}
-  function show(n){cur=n;segs.forEach(function(s,i){s.classList.toggle('on',i<=n);s.setAttribute('aria-current',i===n?'step':'false');});
-    steps.forEach(function(s,i){s.classList.toggle('on',i===n);});
-    $('lq-k').textContent='Paso '+(n+1)+' de 3';$('lq-prev').disabled=n===0;$('lq-next').disabled=n===2;$('f-go').textContent=n===2?'Continuar al pago':'Sigamos';err.style.display='none';
-    if(n===1&&!show.a){show.a=1;tr('inicio_formulario',{ubicacion:'landing'});}}
-  function fwd(to){for(var i=cur;i<to;i++){var m=ok(i);if(m){show(i);err.textContent=m;err.style.display='block';tr('error_formulario',{formulario:'landing',paso:i+1});return false;}}show(to);return true;}
-  segs.forEach(function(s,i){s.addEventListener('click',function(){if(i<=cur)show(i);else fwd(i);});});
-  $('lq-prev').addEventListener('click',function(){if(cur>0)show(cur-1);});
-  $('lq-next').addEventListener('click',function(){if(cur<2)fwd(cur+1);});
-  lq.querySelectorAll('.lq-chips').forEach(function(g){g.querySelectorAll('.lq-chip').forEach(function(c){c.addEventListener('click',function(){chips[g.dataset.k]=c.dataset.v;g.querySelectorAll('.lq-chip').forEach(function(x){x.setAttribute('aria-pressed',x===c?'true':'false');});err.style.display='none';});});});
-  $('f-go').addEventListener('click',function(){if(cur<2){fwd(cur+1);return;}
-    var m=ok(2);if(m){err.textContent=m;err.style.display='block';tr('error_formulario',{formulario:'landing',paso:3});return;}
-    var g=function(i){return $(i);},sel={};lq.querySelectorAll('input[name="lq-exp"]:checked').forEach(function(c){sel[c.value]=true;});
-    var d={step:3,sel:sel,personas:g('f-personas').value,chips:{seguro:chips.seguro,cond:chips.cond},nombre:g('f-nombre').value,apellido:g('f-apellido').value,cel:g('f-cel').value,correo:g('f-correo').value,mayor:g('f-mayor').checked};
-    try{localStorage.setItem('hila-reserva',JSON.stringify(d));}catch(e){}
-    location.href='reservar.html';});
-  show(0);
+if(lq){
+  var pics=document.querySelectorAll('.lq-ph img'),err=$('lq-err');
+  lq.addEventListener('submit',function(e){e.preventDefault();
+    var selected=Array.from(lq.querySelectorAll('input[name="lq-exp"]:checked')).map(function(x){return x.value;});
+    if(!selected.length){err.textContent='Elige al menos una experiencia.';err.style.display='block';return;}
+    var params=new URLSearchParams({exp:selected.join(','),p:$('f-personas').value,checkout:'1'});
+    location.href='reservar.html?'+params.toString();
+  });
   var pi=0,rm=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if(!rm&&pics.length>1)setInterval(function(){if(document.hidden)return;pics[pi].classList.remove('on');pi=(pi+1)%pics.length;pics[pi].classList.add('on');},6000);}
+  if(!rm&&pics.length>1)setInterval(function(){if(document.hidden)return;pics[pi].classList.remove('on');pi=(pi+1)%pics.length;pics[pi].classList.add('on');},6000);
+}
+
 })();
 </script>
 <script>
