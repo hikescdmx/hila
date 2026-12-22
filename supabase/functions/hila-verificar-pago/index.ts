@@ -1,4 +1,4 @@
-// HILA-dev: verificación manual de una orden QA, no escribe ni confirma reservas.
+// HILA-dev: verificación manual de una orden QA; registra solo con autorización explícita.
 // Mantener JWT del gateway. No publicar en producción.
 Deno.serve(async req => {
   const json=(status,body,extra={})=>new Response(JSON.stringify(body),{
@@ -22,7 +22,7 @@ Deno.serve(async req => {
       if(bytes>512){await reader.cancel();return json(413,{ok:false,error:"Solicitud demasiado grande"});}
       raw+=decoder.decode(value,{stream:true});}
     input=JSON.parse(raw+decoder.decode());
-    if(!input||typeof input!=="object"||Array.isArray(input)||Object.keys(input).length!==2||
+    if(!input||typeof input!=="object"||Array.isArray(input)||(Object.keys(input).length!==2&&(Object.keys(input).length!==3||input.registrar_reserva_qa!==true))||
       typeof input.orden_id!=="string"||!/^ORDTST[A-Z0-9]{1,64}$/.test(input.orden_id)||
       typeof input.intento_id!=="string"||!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(input.intento_id)){
       return json(400,{ok:false,error:"Se requiere orden_id ORDTST e intento_id UUID v4"});
@@ -48,24 +48,29 @@ Deno.serve(async req => {
       importe_coincide:cents(order?.total_amount)===100000
     };
     if(Object.values(verified).some(v=>!v)) return json(409,{ok:false,error:"Orden no coincide con prueba HILA",diagnostico:verified});
-    const payments=order?.transactions?.payments;
-    // No inferir una acreditación a partir de la pantalla o del estado aislado.
-    // Solo una transacción, explícitamente procesada y acreditada, por el total.
+    const payments=order.transactions?.payments;
     const p=Array.isArray(payments)&&payments.length===1?payments[0]:null;
+    // El importe de compra no cambia por financiarlo: paid_amount puede incluir intereses.
+    const paid=cents(p?.paid_amount), totalPaid=cents(order.total_paid_amount);
+    const installments=p?.payment_method?.installments;
+    const financed=p?.payment_method?.type==="credit_card"&&Number.isInteger(installments)&&installments>=2&&installments<=12;
+    const noEntries=v=>v==null||Array.isArray(v)&&v.length===0;
     const checks={
       estado_processed:order.status==="processed",
       detalle_compatible:order.status_detail==null||order.status_detail===""||order.status_detail==="accredited",
       una_transaccion:!!p,
       transaccion_acreditada:p?.status==="processed"&&p?.status_detail==="accredited",
-      importe_pagado:cents(p?.paid_amount)===100000,
-      total_pagado_compatible:order.total_paid_amount==null||cents(order.total_paid_amount)===100000,
-      sin_reembolso:order.refunds==null||Array.isArray(order.refunds)&&order.refunds.length===0
+      importe_transaccion:cents(p?.amount)===100000,
+      importe_pagado:paid===100000||(paid!==null&&paid>100000&&financed),
+      total_pagado_compatible:paid!==null&&(totalPaid===paid||(order.total_paid_amount==null&&paid===100000)),
+      importe_confirmado_compatible:p?.confirmed_amount==null||cents(p.confirmed_amount)===100000||cents(p.confirmed_amount)===paid&&paid!==null,
+      sin_reembolso:[order.refunds,order.transactions?.refunds,p?.refunds].every(noEntries),
+      sin_contracargo:[order.chargebacks,order.transactions?.chargebacks,p?.chargebacks].every(noEntries)
     };
     const approved=Object.values(checks).every(Boolean);
     // Diagnóstico privado: solo importes numéricos de esta orden QA validada.
     // No devuelve objeto de proveedor, datos de tarjeta, identidad ni secretos.
     const pesos=v=>{const n=cents(v);return n==null?null:(n/100).toFixed(2);};
-    const installments=p?.payment_method?.installments;
     const montos={
       orden_mxn:pesos(order.total_amount),
       transaccion_mxn:pesos(p?.amount),
@@ -76,9 +81,28 @@ Deno.serve(async req => {
       mensualidades:Number.isInteger(installments)&&installments>=1&&installments<=120?installments:null,
       tarjeta_credito:p?.payment_method?.type==="credit_card"
     };
+    let registroQA={reserva_registrada:false,reserva_creada:false,reintento:false,registro_participantes:0};
+    if(approved&&input.registrar_reserva_qa===true){
+      const modern=JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS")||"{}").default;
+      const dbKey=modern||Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+      if(!dbKey)return json(503,{ok:false,pago_prueba_verificado:true,error:"Configuración de registro QA pendiente"});
+      const db=await fetch("https://unzkrabfiwbwovsjsbyj.supabase.co/rest/v1/rpc/hila_registrar_pago_prueba",{
+        method:"POST",redirect:"error",
+        headers:{apikey:dbKey,...(modern?{}:{Authorization:"Bearer "+dbKey}),"Content-Type":"application/json"},
+        body:JSON.stringify({p_intento_id:input.intento_id,p_orden_id:input.orden_id,p_monto_centavos:100000}),
+        signal:AbortSignal.timeout(8000)
+      });
+      if(db.status!==200)return json(502,{ok:false,pago_prueba_verificado:true,error:"Registro QA pendiente"});
+      const registro=await db.json();
+      if(registro?.reserva_id!==input.intento_id||registro.es_prueba!==true||registro.estado!=="pagada"||
+        registro.registro_participantes!==1||registro.formularios_habilitados!==false||
+        typeof registro.reserva_creada!=="boolean"||registro.reintento!==!registro.reserva_creada)
+        return json(502,{ok:false,pago_prueba_verificado:true,error:"Respuesta de registro QA no validada"});
+      registroQA={reserva_registrada:true,reserva_creada:registro.reserva_creada,reintento:registro.reintento,registro_participantes:1};
+    }
     return json(200,{ok:true,ambiente:"prueba",orden_id:input.orden_id,
       estado_mp:["created","processed","action_required","processing","failed","refunded","canceled","expired","charged_back"].includes(order.status)?order.status:"otro",
       total_mxn:"1000.00",pago_prueba_verificado:approved,diagnostico:checks,montos,
-      reserva_creada:false,formularios_habilitados:false});
+      ...registroQA,formularios_habilitados:false});
   }catch{return json(502,{ok:false,error:"No fue posible validar la orden"});}
 });

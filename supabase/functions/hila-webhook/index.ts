@@ -58,11 +58,24 @@ Deno.serve(async req => {
       return report({ignorada:true,pago_prueba_verificado:false});
     const payments=order.transactions?.payments;
     const p=Array.isArray(payments)&&payments.length===1?payments[0]:null;
-    const approved=order.status==="processed"&&
-      (order.status_detail==null||order.status_detail===""||order.status_detail==="accredited")&&
-      p?.status==="processed"&&p?.status_detail==="accredited"&&cents(p?.paid_amount)===100000&&
-      (order.total_paid_amount==null||cents(order.total_paid_amount)===100000)&&
-      (order.refunds==null||Array.isArray(order.refunds)&&order.refunds.length===0);
+    // El importe de compra no cambia por financiarlo: paid_amount puede incluir intereses.
+    const paid=cents(p?.paid_amount), totalPaid=cents(order.total_paid_amount);
+    const installments=p?.payment_method?.installments;
+    const financed=p?.payment_method?.type==="credit_card"&&Number.isInteger(installments)&&installments>=2&&installments<=12;
+    const noEntries=v=>v==null||Array.isArray(v)&&v.length===0;
+    const checks={
+      estado_processed:order.status==="processed",
+      detalle_compatible:order.status_detail==null||order.status_detail===""||order.status_detail==="accredited",
+      una_transaccion:!!p,
+      transaccion_acreditada:p?.status==="processed"&&p?.status_detail==="accredited",
+      importe_transaccion:cents(p?.amount)===100000,
+      importe_pagado:paid===100000||(paid!==null&&paid>100000&&financed),
+      total_pagado_compatible:paid!==null&&(totalPaid===paid||(order.total_paid_amount==null&&paid===100000)),
+      importe_confirmado_compatible:p?.confirmed_amount==null||cents(p.confirmed_amount)===100000||cents(p.confirmed_amount)===paid&&paid!==null,
+      sin_reembolso:[order.refunds,order.transactions?.refunds,p?.refunds].every(noEntries),
+      sin_contracargo:[order.chargebacks,order.transactions?.chargebacks,p?.chargebacks].every(noEntries)
+    };
+    const approved=Object.values(checks).every(Boolean);
     if(!approved)return report({ignorada:false,pago_prueba_verificado:false});
     // Solo una orden consultada directamente al proveedor y acreditada llega al RPC.
     // La referencia enviada por el webhook no es autoridad para vincular la reserva.

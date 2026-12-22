@@ -3,7 +3,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('nod
 const code=fs.readFileSync(path.join(__dirname,'../supabase/functions/hila-webhook/index.ts'),'utf8');
 const orderId='ORDTSTQA123',requestId='qa-request-123';
 const env={SUPABASE_URL:'https://unzkrabfiwbwovsjsbyj.supabase.co',MP_TEST_WEBHOOK_SECRET:'fake-webhook-secret-unit-test-only',MP_TEST_ACCESS_TOKEN:'fake-token',SUPABASE_SERVICE_ROLE_KEY:'fake-db-key'};
-const base={id:orderId,external_reference:'hila-qa-12345678-1234-4123-8123-123456789abc',country_code:'MEX',currency:'MXN',total_amount:'1000.00',status:'processed',status_detail:'accredited',total_paid_amount:'1000.00',transactions:{payments:[{status:'processed',status_detail:'accredited',paid_amount:'1000.00'}]}};
+const base={id:orderId,external_reference:'hila-qa-12345678-1234-4123-8123-123456789abc',country_code:'MEX',currency:'MXN',total_amount:'1000.00',status:'processed',status_detail:'accredited',total_paid_amount:'1000.00',transactions:{payments:[{status:'processed',status_detail:'accredited',amount:'1000.00',paid_amount:'1000.00'}]}};
 const intento=base.external_reference.slice('hila-qa-'.length);
 let handler,calls=0,dbCalls=0,response=base,upstreamStatus=200,dbStatus=200,logs=[];
 let registro={reserva_id:intento,es_prueba:true,estado:'pagada',registro_participantes:1,formularios_habilitados:false,reserva_creada:true,reintento:false};
@@ -40,17 +40,25 @@ const post=({id=orderId,signedId=id,ts=String(Date.now()),type='order',invalid=f
   const retry=await(await post({signedId:orderId.toLowerCase(),ts:String(Math.floor(Date.now()/1000))})).json();
   assert.equal(retry.reserva_registrada,true);assert.equal(retry.reserva_creada,false);assert.equal(retry.reintento,true);
   assert.equal(dbCalls,2);
+  const financed={...base,total_paid_amount:'1079.10',transactions:{payments:[{...base.transactions.payments[0],paid_amount:'1079.10',payment_method:{type:'credit_card',installments:3}}]}};
+  response=financed;assert.equal((await(await post()).json()).reserva_registrada,true);
+  for(const fields of [{amount:'999.00'},{paid_amount:'999.00'},{payment_method:{type:'debit_card',installments:3}},{payment_method:{type:'credit_card',installments:1}},{confirmed_amount:'999.00'},{refunds:[{}]},{chargebacks:[{}]}]){
+    response={...financed,transactions:{payments:[{...financed.transactions.payments[0],...fields}]}};
+    assert.equal((await(await post()).json()).pago_prueba_verificado,false);
+  }
+  response={...financed,total_paid_amount:'1000.00'};assert.equal((await(await post()).json()).pago_prueba_verificado,false);
+  response={...financed,total_paid_amount:undefined};assert.equal((await(await post()).json()).pago_prueba_verificado,false);
   response={...base,status:'created'};assert.equal((await(await post()).json()).pago_prueba_verificado,false);
   response={...base,total_amount:'999.00'};assert.equal((await(await post()).json()).ignorada,true);
   response={...base,external_reference:'other'};assert.equal((await(await post()).json()).ignorada,true);
   response={...base,refunds:[{}]};assert.equal((await(await post()).json()).pago_prueba_verificado,false);
   response={...base,transactions:{payments:[]}};assert.equal((await(await post()).json()).pago_prueba_verificado,false);
-  assert.equal(dbCalls,2);
-  upstreamStatus=404;assert.equal((await post()).status,502);assert.equal(dbCalls,2);
+  assert.equal(dbCalls,3);
+  upstreamStatus=404;assert.equal((await post()).status,502);assert.equal(dbCalls,3);
   upstreamStatus=200;response=base;dbStatus=500;
-  assert.equal((await post()).status,502);assert.equal(dbCalls,3);
+  assert.equal((await post()).status,502);assert.equal(dbCalls,4);
   dbStatus=200;registro={...registro,es_prueba:false};assert.equal((await post()).status,502);
-  assert.equal(dbCalls,4);
+  assert.equal(dbCalls,5);
   assert(!logs.join('').includes(orderId));assert(!logs.join('').includes(env.MP_TEST_WEBHOOK_SECRET));assert(!logs.join('').includes(intento));assert(!logs.join('').includes(env.SUPABASE_SERVICE_ROLE_KEY));
   console.log('OK: webhook QA firma, ventana, orden, acreditación y ausencia de datos sensibles en logs.');
 })().catch(e=>{console.error(e);process.exitCode=1});
