@@ -88,3 +88,19 @@ credenciales ni hace ninguna petición real. La persistencia, conciliación,
 webhook firmado, confirmación, expiraciones, pagos tardíos y control de cupos
 son pendientes antes de integrar la landing. No desplegar esta función en
 producción (está restringida al proyecto Hila-dev y a QA).
+
+## Fase 3.2 · Persistencia de pago QA
+Solo en Hila-dev vacío, ejecutar una vez
+`migrations/202612220004_hila_pago_qa.sql`. La instalación no crea registros.
+Esperar acceso_anon=false, acceso_authenticated=false y acceso_service_role=true.
+Después ejecutar `tests/hila_pago_qa.sql`: prueba transaccional con rollback,
+importe incorrecto, reintento, conflicto de orden/intento, reserva pagada, pago
+aprobado, participante pendiente y disponibilidad intacta. Esperar cero
+reservas, pagos, participantes y ventas habilitadas. Este SQL requiere
+validación en PostgreSQL alojado; no se ejecutó localmente.
+Las reservas de QA quedan explícitamente marcadas es_prueba y no consumen
+cupos. La RPC no verifica Mercado Pago por sí misma: solo debe llamarse tras
+validación de la orden en servidor, nunca por el navegador. El webhook actual
+sigue siendo de diagnóstico sin escrituras hasta validar esta migración.
+Esta prueba de una plaza de Kayak no implementa ventas reales, pendientes,
+conciliación de pagos tardíos, reembolsos ni tokens de participantes.
