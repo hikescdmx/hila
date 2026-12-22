@@ -31,3 +31,16 @@ privacidad, consentimiento, permisos de operación, retención, eliminación,
 registro de accesos y pruebas de autorización. No enviar fichas por correo,
 analítica ni logs. Medicamentos específicos u otros campos requerirán validar
 necesidad con los responsables de seguridad.
+
+## Fase 2.3 · Edge Function de catálogo
+En Hila-dev > Edge Functions > Deploy a new function > Via Editor:
+crear `hila-catalogo`, reemplazar index.ts con el archivo de esta rama,
+mantener la verificación JWT predeterminada y desplegar. En Test, método GET,
+sin body, usar la autorización preconfigurada del dashboard. Debe devolver 200,
+cuatro salidas, precios con dos decimales y venta_habilitada=false. No copiar
+secretos: se leen de las variables del servidor provistas por Supabase.
+No abrir CORS ni conectar la landing en esta prueba. No crea reservas y
+no consulta participantes, salud o emergencias. En Node: `node tests/catalog-edge.test.js`
+prueba el contrato con respuestas simuladas; falta probar el runtime alojado.
+Para producción, definir autenticación, CORS, rate limits y despliegue
+versionado. No desactivar JWT como solución a errores de prueba.
