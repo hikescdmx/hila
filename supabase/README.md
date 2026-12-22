@@ -14,3 +14,20 @@ No repetir la migración si ya se aplicó; no borra ni reemplaza tablas. Los cup
 - Acceso individual mediante token privado con caducidad y validación de pago. El backend debe gestionar las transiciones y comprobar que cada participante pertenece a su propia reserva.
 - Diseñar y revisar si se requieren datos sensibles y contactos de emergencia; separar, restringir acceso, consentimientos, retención y eliminación antes de almacenar datos reales.
 - Probar roles anon/authenticated con acceso denegado; service_role sólo en servidor. Pruebas de concurrencia, pago y seguridad antes de habilitar ventas.
+
+## Fase 2.2 · Salud y emergencia
+Después de aplicar y verificar la primera migración, ejecutar una sola vez
+`migrations/202612220002_hila_participant_safety.sql`. Añade dos tablas vacías
+ligadas a cada participante. El resultado debe indicar RLS activo y las tres
+columnas de lectura en false. No habilita ninguna captura real ni modifica la
+primera migración. La ficha de salud refleja las preguntas existentes; sangre
+desconocida es válida y los datos son autodeclarados, no diagnóstico ni
+verificación médica. No usar tipo sanguíneo declarado para decisiones clínicas.
+La información de contacto de emergencia requiere confirmar que se informó
+a la persona; la evidencia de consentimiento de salud deberá generarse en un
+flujo autenticado y conservarse según la política aprobada. No registrar tokens.
+No guardar datos reales hasta revisar finalidad de cada campo, aviso de
+privacidad, consentimiento, permisos de operación, retención, eliminación,
+registro de accesos y pruebas de autorización. No enviar fichas por correo,
+analítica ni logs. Medicamentos específicos u otros campos requerirán validar
+necesidad con los responsables de seguridad.
