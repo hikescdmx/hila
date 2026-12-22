@@ -1,0 +1,24 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
+const code=fs.readFileSync(path.join(__dirname,'../supabase/functions/hila-verificar-pago/index.ts'),'utf8');
+const id='1961de29-845c-448d-8580-c2afb365f198',orderId='ORDTSTQA123';
+const env={SUPABASE_URL:'https://unzkrabfiwbwovsjsbyj.supabase.co',HILA_QA_KEY:'fake-qa-key-for-unit-test-only-123456789',MP_TEST_ACCESS_TOKEN:'fake-token'};
+let handler,calls=0;
+const base={id:orderId,external_reference:'hila-qa-'+id,country_code:'MEX',currency:'MXN',total_amount:'1000.00',status:'processed',status_detail:'accredited',total_paid_amount:'1000.00',transactions:{payments:[{status:'processed',status_detail:'accredited',paid_amount:'1000.00',private:'never return'}]}};
+let response=base;
+vm.runInNewContext(code,{Deno:{env:{get:k=>env[k]},serve:h=>handler=h},Response,AbortSignal,TextDecoder,TextEncoder,crypto,fetch:async(url,options)=>{
+  calls++;assert.equal(url,'https://api.mercadopago.com/v1/orders/'+orderId);assert.equal(options.method,'GET');assert.equal(options.headers.Authorization,'Bearer fake-token');return Response.json(response);
+}});
+const post=(body={orden_id:orderId,intento_id:id},key=env.HILA_QA_KEY)=>handler(new Request('https://example.test',{method:'POST',headers:{'Content-Type':'application/json','x-hila-qa-key':key},body:JSON.stringify(body)}));
+(async()=>{
+  assert.equal((await post(undefined,'wrong')).status,403);
+  assert.equal((await post({orden_id:'ORDLIVE1',intento_id:id})).status,400);assert.equal(calls,0);
+  const good=await(await post()).json();assert.equal(good.pago_prueba_verificado,true);assert.equal(good.formularios_habilitados,false);assert(!JSON.stringify(good).includes('never return'));
+  response={...base,total_paid_amount:undefined,status_detail:undefined};assert.equal((await(await post()).json()).pago_prueba_verificado,true);
+  response={...base,total_paid_amount:'0.00'};assert.equal((await(await post()).json()).pago_prueba_verificado,false);
+  response={...base,transactions:{payments:[]}};assert.equal((await(await post()).json()).pago_prueba_verificado,false);
+  response={...base,status:'created'};assert.equal((await(await post()).json()).pago_prueba_verificado,false);
+  response={...base,status_detail:'partially_refunded'};assert.equal((await(await post()).json()).pago_prueba_verificado,false);
+  response={...base,external_reference:'other'};assert.equal((await post()).status,409);
+  console.log('OK: verificación de pago QA por GET, referencia, importe y acreditación, sin efectos secundarios.');
+})().catch(e=>{console.error(e);process.exitCode=1});
