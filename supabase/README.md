@@ -56,3 +56,15 @@ No se ha ejecutado en PostgreSQL local: validar en Supabase. La retención de 15
 minutos es provisional para QA; no conectar pagos diferidos hasta diseñar
 conciliación, expiraciones, reembolsos y pagos tardíos con bloqueos coherentes.
 La prueba de cupos secuencial no sustituye una prueba de concurrencia.
+
+## Fase 2.5 · Edge Function de cotización
+Crear `hila-cotizar` en Hila-dev con el archivo
+`functions/hila-cotizar/index.ts` (mantener nombre de archivo index.ts).
+Mantener la verificación JWT predeterminada. Probar POST con Content-Type
+application/json y cuerpo {"experiencias":["vf","col"],"cantidad":2}.
+Esperar HTTP 200, total_mxn "20710.00", descuento_pct 5, reservable false.
+No incluye PII, no crea reservas, no habilita CORS. El POST llama solamente
+la función SQL de lectura; rechaza cantidades, códigos o importes inválidos.
+La resolución por código exige una sola salida por experiencia. Si hay más
+fechas, se requerirá selección explícita de salida. Las pruebas Node usan
+respuestas simuladas: `node tests/quote-edge.test.js`; validar en Supabase.
