@@ -68,3 +68,23 @@ la función SQL de lectura; rechaza cantidades, códigos o importes inválidos.
 La resolución por código exige una sola salida por experiencia. Si hay más
 fechas, se requerirá selección explícita de salida. Las pruebas Node usan
 respuestas simuladas: `node tests/quote-edge.test.js`; validar en Supabase.
+
+## Fase 3.1 · Orden de Checkout Pro exclusivamente QA
+En Hila-dev, guardar MP_TEST_ACCESS_TOKEN de la pestaña Prueba de Mercado Pago.
+Crear otro secreto HILA_QA_KEY con valor aleatorio de al menos 32 caracteres
+(no compartirlo ni guardarlo en el repositorio). Crear Edge Function
+hila-crear-pago via Editor con functions/hila-crear-pago/index.ts, manteniendo
+la verificación JWT. Test POST, Content-Type application/json y encabezado
+x-hila-qa-key con valor de HILA_QA_KEY. Cuerpo de primer intento:
+{"intento_id":"1961de29-845c-448d-8580-c2afb365f198"}
+Reusar ese UUID si se repite una solicitud incierta; para una orden distinta
+usar uno nuevo. La prueba requiere las cuatro ventas cerradas; cotiza 1 Kayak
+por 1000.00 MXN desde SQL y crea una orden aislada en Mercado Pago. No escribe
+reservas ni pagos ni habilita formularios. Esperar 201, ambiente prueba,
+orden_id con prefijo ORDTST, estado created y checkout_url verificado. No
+abrir el checkout si no se valida como prueba. No usar tarjetas reales.
+El test local node tests/payment-edge.test.js simula la API, no comprueba
+credenciales ni hace ninguna petición real. La persistencia, conciliación,
+webhook firmado, confirmación, expiraciones, pagos tardíos y control de cupos
+son pendientes antes de integrar la landing. No desplegar esta función en
+producción (está restringida al proyecto Hila-dev y a QA).
