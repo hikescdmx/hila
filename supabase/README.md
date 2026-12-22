@@ -44,3 +44,15 @@ no consulta participantes, salud o emergencias. En Node: `node tests/catalog-edg
 prueba el contrato con respuestas simuladas; falta probar el runtime alojado.
 Para producción, definir autenticación, CORS, rate limits y despliegue
 versionado. No desactivar JWT como solución a errores de prueba.
+
+## Fase 2.4 · Cotización y reserva transaccional
+Aplicar una vez `migrations/202612220003_hila_reservas.sql`. Comprueba permisos
+sobre las dos funciones. No cambia catálogo ni habilita ventas. La creación de
+reserva de prueba sólo se ejecuta desde SQL Editor por el propietario; no está
+expuesta por API. `tests/hila_reservas_qa.sql` verifica cotización, descuento,
+venta cerrada, idempotencia, y cupo agotado con datos ficticios y rollback.
+Ejecutar sólo en Hila-dev vacío. Esperar 0 reservas, 0 pagos y 0 ventas habilitadas.
+No se ha ejecutado en PostgreSQL local: validar en Supabase. La retención de 15
+minutos es provisional para QA; no conectar pagos diferidos hasta diseñar
+conciliación, expiraciones, reembolsos y pagos tardíos con bloqueos coherentes.
+La prueba de cupos secuencial no sustituye una prueba de concurrencia.
