@@ -1,6 +1,6 @@
 /* Hila · medición con Google Analytics 4 (G-PPXXGSSYZE)
    - Aviso de cookies: analítica solo se activa si la persona acepta.
-   - Eventos del embudo: ver experiencia → reservar → pasos del cuestionario → pago.
+   - Eventos del embudo: ver experiencia → reservar → pago verificado → registro individual (flujo objetivo).
    - Nunca se envían datos personales (nombre, correo, celular, salud). */
 (function () {
   var KEY = 'hila-cookies';

@@ -57,10 +57,27 @@
       err('err1','');photos();updateSummary();
     });});
   }
+  // Confetti from both sides: a single brief burst, no canvas or external library.
+  var celebrationTimer, lastCompleted=null;
+  function clearCelebration(){
+    window.clearTimeout(celebrationTimer);$('celebration-fx').innerHTML='';
+  }
+  function celebrate(){
+    clearCelebration();
+    if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+    var colors=['#2E7D4F','#F0B951','#D97D59','#A8C99B','#F7EAC9','#153F2C'];
+    var pieces=Array.from({length:56},function(_,i){
+      var side=i%2===0?1:-1, distance=12+Math.random()*40, rise=17+Math.random()*24;
+      var w=5+Math.random()*7, duration=1.8+Math.random()*.75;
+      return '<i style="--origin:'+(side===1?3:97)+'%;--start:'+(44+Math.random()*20)+'%;--peak-x:'+(side*distance*.7).toFixed(1)+'vw;--peak-y:-'+rise.toFixed(1)+'vh;--end-x:'+(side*distance).toFixed(1)+'vw;--end-y:'+(48+Math.random()*22).toFixed(1)+'vh;--w:'+w.toFixed(1)+'px;--h:'+(i%3===0?w:w*1.7).toFixed(1)+'px;--radius:'+(i%3===0?'50%':'2px')+';--color:'+colors[i%colors.length]+';--turn:'+(side*(140+i*7))+'deg;--spin:'+(side*(400+i*13))+'deg;--delay:'+(Math.random()*.25).toFixed(2)+'s;--duration:'+duration.toFixed(2)+'s"></i>';
+    }).join('');
+    $('celebration-fx').innerHTML=pieces;
+    celebrationTimer=window.setTimeout(clearCelebration,3000);
+  }
   function go(n, focus){
     if(n>=4&&state.status!=='approved')return;
     if(n===5&&state.completed.length!==state.qty)return;
-    state.stage=n;$('flow').dataset.stage=String(n);
+    clearCelebration();state.stage=n;$('flow').dataset.stage=String(n);
     document.querySelectorAll('[data-step]').forEach(function(section){section.classList.toggle('hide',Number(section.dataset.step)!==n);});
     document.querySelectorAll('.steps span').forEach(function(el,i){el.classList.toggle('on',i<n);});
     updateSummary();if(n===4)renderParticipants();
@@ -109,7 +126,7 @@
     closeSimulator();
     var title,statusMsg,help;
     if(status==='approved'){
-      title='¡Pago de prueba aprobado!';statusMsg='El simulador ha marcado el pago como aprobado. En producción esta pantalla requerirá una verificación del servidor.';help='Cada persona continuará con su registro individual. No se ha enviado ningún correo.';
+      title='¡Pago de prueba aprobado!';statusMsg='¡Un paso más cerca de tu aventura! Ahora cada participante debe completar su registro.';help='Simulación: no se ha cobrado ni enviado ningún correo. En producción se verificará el pago en el servidor.';
     }else if(status==='pending'){
       title='Tu pago de prueba está pendiente';statusMsg='Todavía no se confirma la compra. El formulario permanece bloqueado hasta que el estado sea aprobado.';help='En producción, el servidor recibirá una actualización verificada de Mercado Pago.';
     }else{
@@ -117,7 +134,8 @@
     }
     $('pay-title').textContent=title;$('pay-status').textContent=statusMsg;$('pay-status').dataset.status=status;$('payment-help').textContent=help;
     show('after-payment',status==='approved');show('retry-payment',status==='rejected');show('review-payment',status==='pending');
-    event('payment_demo',{status:status});go(3);
+    show('payment-celebration',status==='approved');
+    event('payment_demo',{status:status});go(3);if(status==='approved')celebrate();
   }
   $('mp').querySelectorAll('[data-payment]').forEach(function(btn){btn.addEventListener('click',function(){setPayment(btn.dataset.payment);});});
   $('retry-payment').addEventListener('click',function(){if(state.status==='rejected'){state.payment=null;state.status='none';go(2);}});
@@ -128,9 +146,11 @@
   }
   function renderParticipants(){
     $('participant-progress').textContent=state.completed.length+' de '+state.qty+' participantes completaron su registro de prueba.';
+    $('participant-meter-fill').style.width=(100*state.completed.length/state.qty)+'%';
     $('participant-list').innerHTML=Array.from({length:state.qty},function(_,i){
-      var done=state.completed.includes(i);return '<div class="participant"><div class="p-info"><b>Participante '+(i+1)+'</b><small>'+(done?'Registro de prueba completado':'Formulario individual pendiente')+'</small></div><button type="button" data-participant="'+i+'" '+(done?'disabled':'')+'>'+(done?'Completado ✓':'Probar formulario')+'</button></div>';
+      var done=state.completed.includes(i);return '<div class="participant" data-done="'+done+'" data-new="'+(i===lastCompleted)+'"><div class="p-info"><b>Participante '+(i+1)+'</b><small>'+(done?'Registro de prueba completado':'Formulario individual pendiente')+'</small></div><button type="button" data-participant="'+i+'" '+(done?'disabled':'')+'>'+(done?'Completado ✓':'Probar formulario')+'</button></div>';
     }).join('');
+    lastCompleted=null;
     $('participant-list').querySelectorAll('[data-participant]').forEach(function(btn){btn.addEventListener('click',function(){openParticipant(Number(btn.dataset.participant));});});
     $('finish').disabled=state.completed.length!==state.qty;
   }
@@ -157,7 +177,7 @@
   $('save-participant').addEventListener('click',function(){
     if(state.status!=='approved'||state.active===null||state.completed.includes(state.active))return;
     if(!err('err4',validateParticipant()))return;
-    state.completed.push(state.active);event('participant_demo_completed',{completed:state.completed.length});closeParticipant();
+    lastCompleted=state.active;state.completed.push(state.active);event('participant_demo_completed',{completed:state.completed.length});closeParticipant();
   });
   $('finish').addEventListener('click',function(){
     if(state.status!=='approved'||state.completed.length!==state.qty)return;

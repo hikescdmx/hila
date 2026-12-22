@@ -15,3 +15,7 @@ Prueba de lógica sin dependencias: `node tests/booking-demo.test.js`. La valida
 - Emitir un enlace privado e independiente para cada participante, con caducidad y control de acceso; almacenar consentimientos y datos sensibles con acceso restringido. Recuperación por correo y recordatorios mediante Resend.
 - Revisar requisitos, políticas de cancelación y aviso de privacidad para el pago previo al registro; definir revisión de aptitud y resolución de casos.
 - Conectar eventos de GA4 únicamente tras consentimiento y pagos verificados; probar dispositivos reales y fallo/reintento antes del lanzamiento.
+
+### Pulido de experiencia de compra
+- Celebración visual únicamente en pago de prueba aprobado: paisaje original de Hila, insignia animada, confeti breve y soporte de movimiento reducido. Los estados pendiente y rechazado mantienen sus propios mensajes sin celebración.
+- Registro individual con indicador de progreso y realce del participante completado. Las cuatro fichas de experiencia, FAQ y textos del flujo se alinearon con el registro después del pago. Los ajustes de términos y privacidad son borradores para revisión antes del lanzamiento.

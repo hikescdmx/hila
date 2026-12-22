@@ -156,6 +156,36 @@ h1{font-weight:700;font-size:30px;line-height:1.15;margin:6px 0 0;letter-spacing
 .icon-check{width:58px;height:58px;border-radius:50%;background:#E6F2EA;color:#1F6B45;display:grid;place-items:center;font-weight:800;font-size:28px;margin:16px 0}
 @media(max-width:860px){.demo-banner{margin:10px 16px 0}.stage{display:flex;flex-direction:column;gap:0;padding:16px 16px 40px}.photo-wrap{width:100%;top:0;order:0}.photo{height:240px}.card{order:1;margin:-28px 8px 0;width:calc(100% - 16px);padding:24px 18px}.stage[data-stage="4"] .photo-wrap{top:0}.stage[data-stage="4"] .card{margin:12px 0 0;width:100%}}
 @media(max-width:360px){.card{padding:20px 14px}.exp img{width:44px;height:44px}.participant{flex-wrap:wrap}}
+
+/* Celebración HILA: paisaje, insignia y confeti finito, sin bloquear controles. */
+.steps span{transition:background-color .35s ease}
+[data-step]:not(.hide){animation:stage-in .32s ease-out both}
+@keyframes stage-in{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}
+.celebration{position:relative;isolation:isolate;overflow:hidden;min-height:208px;margin:16px 0 12px;border-radius:20px;background:linear-gradient(155deg,#E7F1D8 0%,#F7EAC9 74%);display:grid;place-items:center;text-align:center;padding:20px 16px 26px}
+.celebration::before,.celebration::after{content:"";position:absolute;inset:auto -6% 0;height:63%;z-index:-1;background:#A2C4A0;clip-path:polygon(0 80%,14% 43%,23% 61%,41% 12%,56% 55%,70% 20%,88% 65%,100% 35%,100% 100%,0 100%)}
+.celebration::after{height:40%;background:#487E61;clip-path:polygon(0 68%,20% 13%,36% 48%,52% 6%,67% 45%,81% 18%,100% 65%,100% 100%,0 100%)}
+.celebration-sun{position:absolute;top:17px;right:22px;width:40px;height:40px;border-radius:50%;background:#F0B951;box-shadow:0 0 0 7px #F9DDA0;z-index:-1}
+.celebration-badge{position:relative;display:grid;place-items:center;width:110px;height:110px;margin:0 auto;border-radius:50%;background:#236A48;border:6px solid #FEF7E4;box-shadow:0 7px 0 #173F30,0 12px 24px #173F3033;animation:badge-pop .72s cubic-bezier(.22,1.4,.45,1) both}
+.celebration-badge::before{content:"";position:absolute;inset:-14px;border:2px solid #FFF8E6;border-radius:50%;animation:badge-ring .95s .24s ease-out both}
+.celebration-tick{position:relative;width:40px;height:23px;transform:rotate(-45deg) translate(2px,-4px)}
+.celebration-tick::before,.celebration-tick::after{content:"";position:absolute;background:#FFF9E9;border-radius:6px;left:0;bottom:0}
+.celebration-tick::before{width:8px;height:23px;transform-origin:bottom;animation:tick-short .18s .38s ease-out both}
+.celebration-tick::after{width:40px;height:8px;transform-origin:left;animation:tick-long .28s .53s ease-out both}
+.celebration-copy{background:#FEF9EA;color:#214C36;border-radius:999px;padding:7px 15px;margin-top:17px;font-size:14px;font-weight:800;box-shadow:0 3px 9px #173F3020;animation:stage-in .4s .55s both}
+@keyframes badge-pop{0%{opacity:0;transform:scale(.35) rotate(-12deg)}70%{opacity:1;transform:scale(1.07) rotate(3deg)}100%{opacity:1;transform:none}}
+@keyframes badge-ring{0%{opacity:0;transform:scale(.65)}25%{opacity:1}100%{opacity:0;transform:scale(1.45)}}
+@keyframes tick-short{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+@keyframes tick-long{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+#celebration-fx{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:55}
+#celebration-fx i{position:absolute;left:var(--origin);top:var(--start);width:var(--w);height:var(--h);background:var(--color);border-radius:var(--radius);opacity:0;animation:confetti-flight var(--duration) var(--delay) cubic-bezier(.12,.6,.46,1) both}
+@keyframes confetti-flight{0%{opacity:0;transform:translate(0,0) rotate(0) scale(.5)}8%{opacity:1}32%{opacity:1;transform:translate(var(--peak-x),var(--peak-y)) rotate(var(--turn)) scale(1)}85%{opacity:1}100%{opacity:0;transform:translate(var(--end-x),var(--end-y)) rotate(var(--spin)) scale(.7)}}
+.participant-meter{height:7px;background:#DCE5D8;border-radius:999px;overflow:hidden;margin-top:9px}
+.participant-meter span{display:block;width:0;height:100%;background:#2E7D4F;border-radius:inherit;transition:width .45s cubic-bezier(.2,.7,.2,1)}
+.participant[data-done="true"]{background:#F4FAF6;border-color:#CFE3D6}
+.participant[data-new="true"]{animation:participant-pulse .75s ease-out}
+@keyframes participant-pulse{from{box-shadow:0 0 0 5px #CFE3D6;transform:scale(.98)}to{box-shadow:0 0 0 0 transparent;transform:none}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.ph,[data-step]:not(.hide),.celebration-badge,.celebration-badge::before,.celebration-tick::before,.celebration-tick::after,.celebration-copy,.participant[data-new="true"]{animation:none!important}.celebration-badge::before,#celebration-fx{display:none}.steps span,.participant-meter span{transition:none}}
+@media print{#celebration-fx{display:none!important}}
 </style>
 </head>
 <body>
@@ -201,6 +231,7 @@ h1{font-weight:700;font-size:30px;line-height:1.15;margin:6px 0 0;letter-spacing
     </section>
     <section data-step="3" class="hide">
       <div class="kicker">Paso 3 de 5 · Pago</div>
+      <div id="payment-celebration" class="celebration hide" aria-hidden="true"><div class="celebration-sun"></div><div><div class="celebration-badge"><span class="celebration-tick"></span></div><div class="celebration-copy">¡Aventura en camino!</div></div></div>
       <h1 id="pay-title" tabindex="-1">Estado del pago de prueba</h1>
       <div class="demo-status" id="pay-status" role="status"></div>
       <div class="sum" id="sum3"></div>
@@ -213,7 +244,7 @@ h1{font-weight:700;font-size:30px;line-height:1.15;margin:6px 0 0;letter-spacing
       <div class="kicker">Paso 4 de 5 · Participantes</div>
       <h1 tabindex="-1">Completa el registro de tu aventura</h1>
       <p class="lead">Cada aventurero debe completar y consentir su propio formulario.</p>
-      <div id="participant-progress" class="demo-status" aria-live="polite"></div>
+      <div class="demo-status"><div id="participant-progress" aria-live="polite"></div><div class="participant-meter" aria-hidden="true"><span id="participant-meter-fill"></span></div></div>
       <div id="participant-list"></div>
       <p class="demo-muted">En esta maqueta puedes probar cada formulario por separado. Los enlaces privados de invitación, el seguimiento desde otros dispositivos y el envío de correos estarán disponibles cuando conectemos Supabase y Resend.</p>
       <div id="participant-form" class="hide">
@@ -274,6 +305,7 @@ h1{font-weight:700;font-size:30px;line-height:1.15;margin:6px 0 0;letter-spacing
     <button type="button" class="back" id="mp-no">Regresar</button>
   </div>
 </div>
+<div id="celebration-fx" aria-hidden="true"></div>
 <script defer src="hila-booking.js"></script>
 </body>
 </html>
