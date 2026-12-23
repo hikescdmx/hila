@@ -184,3 +184,18 @@ servidor, no acepta PII; al guardar consume el token. No crea pagos ni reservas.
 El endpoint se debe deshabilitar al terminar; todavía no es producción.
 Pendientes: flujo completo de compra conectado a servidor, entrega de tokens
 por canal seguro, rate limiting y revisión de privacidad y formularios reales.
+
+## Fase 5.1 · Checkout múltiple QA
+Después de validar el formulario local y deshabilitar HILA_LOCAL_QA_ENABLED,
+aplicar una vez `migrations/202612220007_hila_checkout_multiple_qa.sql` y luego
+`tests/hila_checkout_multiple_qa.sql`. No crea órdenes de Mercado Pago, no
+habilita venta comercial y no guarda información real. Congela la selección
+y el precio de servidor en un intento QA; exige vínculo único con orden
+ORDTST y su importe antes de permitir registro transaccional de reserva,
+detalles, pago y un participante por persona. Una repetición con otra selección
+o importe falla. El RPC de confirmación exige validación previa del proveedor
+en el backend; no es accesible por cliente ni implementa capacidad comercial
+o conciliación de reembolsos. El webhook y creador de órdenes anteriores
+siguen en su escenario de una persona/una experiencia hasta conectar los
+nuevos RPC. La prueba SQL usa una orden ficticia y rollback, no hace llamadas
+externas. Aún no se ejecutó este SQL en PostgreSQL local.
