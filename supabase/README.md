@@ -214,3 +214,12 @@ anterior de hila-qa-. No introducir PII ni usar tarjetas reales. La verificació
 manual anterior solo admite el flujo antiguo; nueva reconciliación de órdenes
 múltiples, cambios de estado, cupos, expiraciones y conexión de frontend
 pendientes. Tests Node usan mocks; validar en Supabase con credenciales QA.
+
+## Fase 5.3 · Diagnóstico privado de orden múltiple
+Crear `hila-verificar-checkout-qa` con index.ts, JWT activo y x-hila-qa-key.
+Test POST {"intento_id":"e4638b1f-cd15-4270-907e-5155345cbb72"}.
+Consulta el intento ya vinculado y consulta Mercado Pago; no escribe por
+defecto. Devuelve solo estados limitados, importes y diagnóstico de validación.
+Si todos coinciden, se permite recuperar la reserva QA con el mismo body y
+"registrar_reserva_qa":true. No volver a pagar. No registra si alguna comprobación
+falla. No implementa conciliación completa ni habilita formularios públicos.
