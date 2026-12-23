@@ -199,3 +199,18 @@ o conciliación de reembolsos. El webhook y creador de órdenes anteriores
 siguen en su escenario de una persona/una experiencia hasta conectar los
 nuevos RPC. La prueba SQL usa una orden ficticia y rollback, no hace llamadas
 externas. Aún no se ejecutó este SQL en PostgreSQL local.
+
+## Fase 5.2 · Órdenes múltiples QA y webhook
+Después de validar la migración 7 y pruebas SQL, crear
+`hila-crear-checkout-qa` con index.ts de esta rama (JWT activado, x-hila-qa-key
+privado), actualizar el index.ts de `hila-webhook` (JWT desactivado y firma HMAC).
+No modificar la función anterior hila-crear-pago. Crear una orden QA solo
+con UUID v4, códigos de experiencias y cantidad. El servidor congela el precio,
+crea la orden ORDTST y vincula el importe antes de devolver el checkout.
+Mercado Pago muestra una sola línea agregada por el total; Supabase conserva
+cada experiencia. El webhook reconoce el prefijo hila-checkout-qa- y consulta
+el intento antes de verificar importes, financiación y estado. Mantiene el flujo
+anterior de hila-qa-. No introducir PII ni usar tarjetas reales. La verificación
+manual anterior solo admite el flujo antiguo; nueva reconciliación de órdenes
+múltiples, cambios de estado, cupos, expiraciones y conexión de frontend
+pendientes. Tests Node usan mocks; validar en Supabase con credenciales QA.

@@ -52,10 +52,36 @@ Deno.serve(async req => {
       const [whole,part=""]=v.split(".");
       return Number(whole)*100+Number(part.padEnd(2,"0"));
     };
-    if(order?.id!==orderId||typeof order.external_reference!=="string"||
-      !/^hila-qa-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(order.external_reference)||
-      order.country_code!=="MEX"||order.currency!=="MXN"||cents(order.total_amount)!==100000)
+    const ref=typeof order?.external_reference==="string"?order.external_reference:"";
+    const match=/^hila-(qa|checkout-qa)-([0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/.exec(ref);
+    if(order?.id!==orderId||!match||order.country_code!=="MEX"||order.currency!=="MXN")
       return report({ignorada:true,pago_prueba_verificado:false});
+    const multiple=match[1]==="checkout-qa",intento=match[2];
+    let expected=100000,quantity=1,dbHeaders;
+    const dbAuth=()=>{
+      const modern=JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS")||"{}").default;
+      const dbKey=modern||Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+      return dbKey?{apikey:dbKey,...(modern?{}:{Authorization:"Bearer "+dbKey}),"Content-Type":"application/json"}:null;
+    };
+    if(multiple){
+      // Las notificaciones de creación pueden llegar antes de vincular la orden.
+      if(order.status!=="processed")return report({ignorada:false,pago_prueba_verificado:false});
+      dbHeaders=dbAuth();
+      if(!dbHeaders)return json(503,{ok:false,firma_verificada:true,error:"Configuración QA pendiente"});
+      const lookup=await fetch("https://unzkrabfiwbwovsjsbyj.supabase.co/rest/v1/rpc/hila_consultar_checkout_prueba",{
+        method:"POST",redirect:"error",headers:dbHeaders,
+        body:JSON.stringify({p_intento_id:intento}),signal:AbortSignal.timeout(8000)
+      });
+      if(lookup.status!==200)return json(502,{ok:false,firma_verificada:true,error:"No se pudo consultar intento QA"});
+      const snapshot=await lookup.json();
+      expected=snapshot?.cotizacion?.total_centavos;quantity=snapshot?.cotizacion?.cantidad;
+      if(snapshot?.ok!==true||snapshot.intento_id!==intento||snapshot.orden_id!==orderId||
+        snapshot.cotizacion?.moneda!=="MXN"||snapshot.cotizacion?.reservable!==false||
+        !Number.isInteger(expected)||expected<1||expected>2147483647||
+        !Number.isInteger(quantity)||quantity<1||quantity>6)
+        return json(502,{ok:false,firma_verificada:true,error:"Orden no vinculada al intento QA"});
+    }
+    if(cents(order.total_amount)!==expected)return report({ignorada:true,pago_prueba_verificado:false});
     const payments=order.transactions?.payments;
     const p=Array.isArray(payments)&&payments.length===1?payments[0]:null;
     // El importe de compra no cambia por financiarlo: paid_amount puede incluir intereses.
@@ -68,10 +94,10 @@ Deno.serve(async req => {
       detalle_compatible:order.status_detail==null||order.status_detail===""||order.status_detail==="accredited",
       una_transaccion:!!p,
       transaccion_acreditada:p?.status==="processed"&&p?.status_detail==="accredited",
-      importe_transaccion:cents(p?.amount)===100000,
-      importe_pagado:paid===100000||(paid!==null&&paid>100000&&financed),
-      total_pagado_compatible:paid!==null&&(totalPaid===paid||(order.total_paid_amount==null&&paid===100000)),
-      importe_confirmado_compatible:p?.confirmed_amount==null||cents(p.confirmed_amount)===100000||cents(p.confirmed_amount)===paid&&paid!==null,
+      importe_transaccion:cents(p?.amount)===expected,
+      importe_pagado:paid===expected||(paid!==null&&paid>expected&&financed),
+      total_pagado_compatible:paid!==null&&(totalPaid===paid||(order.total_paid_amount==null&&paid===expected)),
+      importe_confirmado_compatible:p?.confirmed_amount==null||cents(p.confirmed_amount)===expected||cents(p.confirmed_amount)===paid&&paid!==null,
       sin_reembolso:[order.refunds,order.transactions?.refunds,p?.refunds].every(noEntries),
       sin_contracargo:[order.chargebacks,order.transactions?.chargebacks,p?.chargebacks].every(noEntries)
     };
@@ -79,24 +105,22 @@ Deno.serve(async req => {
     if(!approved)return report({ignorada:false,pago_prueba_verificado:false});
     // Solo una orden consultada directamente al proveedor y acreditada llega al RPC.
     // La referencia enviada por el webhook no es autoridad para vincular la reserva.
-    const intento=order.external_reference.slice("hila-qa-".length);
-    const modern=JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS")||"{}").default;
-    const dbKey=modern || Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-    if(!dbKey)return json(503,{ok:false,firma_verificada:true,pago_prueba_verificado:true,error:"Configuración de registro QA pendiente"});
-    const db=await fetch("https://unzkrabfiwbwovsjsbyj.supabase.co/rest/v1/rpc/hila_registrar_pago_prueba",{
-      method:"POST",redirect:"error",
-      headers:{apikey:dbKey,...(modern?{}:{Authorization:"Bearer "+dbKey}),"Content-Type":"application/json"},
-      body:JSON.stringify({p_intento_id:intento,p_orden_id:orderId,p_monto_centavos:100000}),
+    dbHeaders=dbHeaders||dbAuth();
+    if(!dbHeaders)return json(503,{ok:false,firma_verificada:true,pago_prueba_verificado:true,error:"Configuración de registro QA pendiente"});
+    const rpcName=multiple?"hila_confirmar_checkout_prueba":"hila_registrar_pago_prueba";
+    const db=await fetch("https://unzkrabfiwbwovsjsbyj.supabase.co/rest/v1/rpc/"+rpcName,{
+      method:"POST",redirect:"error",headers:dbHeaders,
+      body:JSON.stringify({p_intento_id:intento,p_orden_id:orderId,p_monto_centavos:expected}),
       signal:AbortSignal.timeout(8000)
     });
     // Un fallo no confirma registro ni devuelve ACK exitoso: el proveedor puede reintentar.
     if(db.status!==200)return json(502,{ok:false,firma_verificada:true,pago_prueba_verificado:true,error:"Registro QA pendiente"});
     const registro=await db.json();
     if(registro?.reserva_id!==intento||registro.es_prueba!==true||registro.estado!=="pagada"||
-      registro.registro_participantes!==1||registro.formularios_habilitados!==false||
+      registro.registro_participantes!==quantity||registro.formularios_habilitados!==false||
       typeof registro.reserva_creada!=="boolean"||registro.reintento!==!registro.reserva_creada)
       return json(502,{ok:false,firma_verificada:true,pago_prueba_verificado:true,error:"Respuesta de registro QA no validada"});
     return report({ignorada:false,pago_prueba_verificado:true,reserva_registrada:true,
-      reserva_creada:registro.reserva_creada,reintento:registro.reintento,registro_participantes:1});
+      reserva_creada:registro.reserva_creada,reintento:registro.reintento,registro_participantes:quantity});
   }catch{return json(502,{ok:false,error:"No fue posible validar la notificación"});}
 });
