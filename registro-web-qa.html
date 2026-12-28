@@ -8,7 +8,7 @@
 @media(max-width:760px){.nav{padding:10px 16px}.logo{height:43px}.wrap{padding:0 14px;margin-top:14px}.layout{grid-template-columns:1fr}.card{padding:20px;border-radius:20px}.side{position:static}.side .photo{min-height:150px}.grid{grid-template-columns:1fr}.review dl{grid-template-columns:1fr}.buttons .btn{font-size:14px;padding:12px}.notice{font-size:12px;margin-bottom:12px}.side{padding:16px}.photo{margin-bottom:12px}}
 </style></head><body>
 <header><div class="nav"><a href="/" aria-label="Hila, inicio"><img class="logo" src="hila-logo-verde.svg" alt="Hila · Sal a vivirlo"></a><span class="badge">Registro de prueba</span></div></header>
-<main class="wrap"><div class="notice"><strong>Solo datos ficticios.</strong> El formulario es una maqueta interactiva: las respuestas que escribas no se envían ni se guardan. Con una invitación válida, el servidor guarda únicamente un perfil de prueba predefinido.</div>
+<main class="wrap"><div class="notice" id="qa-notice"><strong>Solo datos ficticios.</strong> La vista de diseño no envía respuestas ni modifica reservas. Con una invitación válida, se habilita el catálogo QA para guardar exclusivamente ejemplos ficticios.</div>
 <div class="layout"><div class="card">
 <section id="access"><h1 id="access-title">¡Nos vamos de aventura!</h1><p>Tienes una invitación individual. Verificaremos tu acceso antes de mostrarte el formulario.</p><label class="field">Acceso privado de participante<input id="token" type="password" maxlength="64" autocomplete="off" spellcheck="false" autocapitalize="none" placeholder="Código privado de 64 caracteres"></label><button id="validate" class="btn wide" type="button">Validar mi acceso</button></section>
 <section id="profile" hidden>
@@ -37,7 +37,7 @@
 <label class="check"><input id="saludOk" type="checkbox" required><span>Simulo la autorización para el tratamiento de los datos de salud necesarios para la experiencia.<small>Esta selección no constituye consentimiento real.</small></span></label>
 <label class="check"><input id="news" type="checkbox"><span>Quiero recibir próximas salidas y promociones <small>Opcional · simulación</small></span></label>
 <label class="check"><input id="fotos" type="checkbox"><span>Autorizo el uso de fotografías en redes de Hila <small>Opcional · simulación</small></span></label>
-<label class="check"><input id="ack" type="checkbox" required><span>Confirmo que todas las respuestas son ficticias. Entiendo que se guardará únicamente el perfil de QA predefinido si tengo una invitación válida.</span></label>
+<label class="check"><input id="ack" type="checkbox" required><span id="ack-text">Confirmo que todas las respuestas son ficticias. En la vista de diseño no se guarda información.</span></label>
 </section>
 <div class="buttons"><button id="back" class="btn secondary" type="button" hidden>Anterior</button><button id="next" class="btn" type="button">Continuar</button><button id="complete" class="btn" type="button" hidden>Finalizar registro de prueba</button></div>
 </form></section>
