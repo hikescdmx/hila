@@ -27,7 +27,13 @@ const post=(body={intento_id:id},key=env.HILA_QA_KEY)=>handler(new Request('http
   response={...base,status:'processing'};assert.equal((await(await post({intento_id:id,registrar_reserva_qa:true})).json()).pago_prueba_verificado,false);assert.equal(writes,0);
   response={...base,total_paid_amount:'22348.17'};const diff=await(await post()).json();assert.equal(diff.diagnostico.total_pagado_compatible,false);assert.equal(writes,0);
   response={...base,total_amount:'1000.00'};assert.equal((await post()).status,409);
-  response=base;const r=await(await post({intento_id:id,registrar_reserva_qa:true})).json();assert.equal(r.registro_participantes,2);assert.equal(r.reserva_creada,true);assert.equal(r.confirmado_en_bd,true);
+  const credited=base.transactions.payments[0], failed={status:'failed',status_detail:'rejected_by_issuer',amount:'20710.00',paid_amount:null,confirmed_amount:null,payment_method:{type:'credit_card',installments:3}};
+  response={...base,transactions:{payments:[failed,credited]}};
+  const retried=await(await post()).json();assert.equal(retried.pago_prueba_verificado,true);assert.equal(retried.cantidad_transacciones,2);assert.equal(retried.diagnostico.otros_intentos_sin_cobro,true);assert.equal(writes,0);
+  for(const other of [credited,{...failed,status:'processing'},{...failed,status:'refunded'},{...failed,paid_amount:'1.00'},{...failed,confirmed_amount:'1.00'},{...failed,paid_amount:'invalid'},{...failed,refunds:[{}]},{...failed,chargebacks:[{}]}]){
+    response={...base,transactions:{payments:[other,credited]}};assert.equal((await(await post({intento_id:id,registrar_reserva_qa:true})).json()).pago_prueba_verificado,false);assert.equal(writes,0);
+  }
+  response={...base,transactions:{payments:[failed,credited]}};const r=await(await post({intento_id:id,registrar_reserva_qa:true})).json();assert.equal(r.registro_participantes,2);assert.equal(r.reserva_creada,true);assert.equal(r.confirmado_en_bd,true);
   const retry=await(await post({intento_id:id,registrar_reserva_qa:true})).json();assert.equal(retry.reintento,true);assert.equal(writes,2);
   console.log('OK: diagnóstico privado checkout grupal, importe de servidor e inscripción explícita e idempotente.');
 })().catch(e=>{console.error(e);process.exitCode=1});
