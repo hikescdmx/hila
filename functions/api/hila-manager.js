@@ -37,6 +37,9 @@ export async function onRequest({request,env}){
   else if(['consultar','exportar'].includes(b.accion)&&Object.keys(b).length===2&&UUID.test(b.participante_id||'')){path='/rest/v1/rpc/hila_manager_ficha_qa';body={p_participante_id:b.participante_id,p_accion:b.accion};}
   else if(b.accion==='experiencias'&&Object.keys(b).length===1){path='/rest/v1/rpc/hila_manager_experiencias_qa';body={};}
   else if(b.accion==='publicaciones'&&Object.keys(b).length===1){path='/rest/v1/rpc/hila_manager_publicaciones_qa';body={};}
+  else if(b.accion==='apartados'&&Object.keys(b).length===1){path='/rest/v1/rpc/hila_manager_apartados_qa';body={};}
+  else if(b.accion==='apartar_qa'&&Object.keys(b).length===4&&UUID.test(b.id||'')&&Array.isArray(b.salidas)&&b.salidas.length>=1&&b.salidas.length<=4&&b.salidas.every(x=>typeof x==='string'&&UUID.test(x))&&new Set(b.salidas).size===b.salidas.length&&Number.isInteger(b.cantidad)&&b.cantidad>=1&&b.cantidad<=6){path='/rest/v1/rpc/hila_manager_apartar_qa';body={p_id:b.id,p_salidas:b.salidas,p_cantidad:b.cantidad};}
+  else if(b.accion==='liberar_apartado'&&Object.keys(b).length===2&&UUID.test(b.id||'')){path='/rest/v1/rpc/hila_manager_liberar_apartado_qa';body={p_id:b.id};}
   else if(b.accion==='publicar_plan'&&Object.keys(b).length===3&&UUID.test(b.id||'')&&Number.isInteger(b.revision)&&b.revision>=1){path='/rest/v1/rpc/hila_manager_publicar_plan_qa';body={p_id:b.id,p_revision:b.revision};}
   else if(b.accion==='guardar_salida'){
    const fields=['accion','id','revision','salida_base_id','experiencia_id','fecha_salida','fecha_regreso','precio_centavos','capacidad','estado_plan'];
@@ -47,7 +50,7 @@ export async function onRequest({request,env}){
   else if(b.accion==='logout'&&Object.keys(b).length===1){await send('/auth/v1/logout?scope=local',{},auth).catch(()=>{});return reply(200,{ok:true});}
   else return fail(400,'Solicitud inválida');
   const r=await send(path,body,auth);if(!r.ok)return fail(r.status===401?401:r.status===403?403:502,'No se pudo consultar HILA Manager.');
-  const d=await r.json();if(d?.ambiente!=='prueba')return fail(502,'Respuesta de prueba inválida.');if(d.ok!==true)return fail(['guardar_salida','publicar_plan'].includes(b.accion)?409:404,typeof d.error==='string'?d.error:'Información de prueba no disponible.');
+  const d=await r.json();if(d?.ambiente!=='prueba')return fail(502,'Respuesta de prueba inválida.');if(d.ok!==true)return fail(['guardar_salida','publicar_plan','apartar_qa','liberar_apartado'].includes(b.accion)?409:404,typeof d.error==='string'?d.error:'Información de prueba no disponible.');
   return reply(200,d);
  }catch{return fail(502,'No se pudo conectar con HILA Manager.');}
 }
