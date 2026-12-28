@@ -97,6 +97,15 @@ Deno.serve(async req => {
       mensualidades:Number.isInteger(installments)&&installments>=1&&installments<=120?installments:null,
       tarjeta_credito:p?.payment_method?.type==="credit_card"
     };
+    // Mostrar únicamente una vista acotada y sin datos personales para investigar órdenes con más de un pago.
+    const cantidadTransacciones=Array.isArray(payments)?payments.length:null;
+    const transacciones=Array.isArray(payments)?payments.slice(0,12).map(t=>({
+      estado:safeStatus(t?.status),detalle:safeStatus(t?.status_detail),
+      importe_mxn:pesos(t?.amount),pagado_mxn:pesos(t?.paid_amount),confirmado_mxn:pesos(t?.confirmed_amount),
+      tarjeta_credito:t?.payment_method?.type==="credit_card",
+      mensualidades:Number.isInteger(t?.payment_method?.installments)&&t.payment_method.installments>=1&&t.payment_method.installments<=120?t.payment_method.installments:null,
+      sin_reembolso:noEntries(t?.refunds),sin_contracargo:noEntries(t?.chargebacks)
+    })):[];
     let registroQA={reserva_registrada:snapshot.confirmado,reserva_creada:false,reintento:false,registro_participantes:snapshot.confirmado?quantity:0};
     if(approved&&input.registrar_reserva_qa===true){
       const db=await fetch("https://unzkrabfiwbwovsjsbyj.supabase.co/rest/v1/rpc/hila_confirmar_checkout_prueba",{
@@ -115,7 +124,7 @@ Deno.serve(async req => {
     }
     return json(200,{ok:true,ambiente:"prueba",orden_id:orderId,
       estado_mp:["created","processed","action_required","processing","failed","refunded","canceled","expired","charged_back"].includes(order.status)?order.status:"otro",
-      total_mxn:(expected/100).toFixed(2),cantidad:quantity,confirmado_en_bd:snapshot.confirmado||registroQA.reserva_registrada,pago_prueba_verificado:approved,diagnostico:checks,montos,detalle_orden:safeStatus(order.status_detail),estado_transaccion:safeStatus(p?.status),detalle_transaccion:safeStatus(p?.status_detail),
+      total_mxn:(expected/100).toFixed(2),cantidad:quantity,confirmado_en_bd:snapshot.confirmado||registroQA.reserva_registrada,pago_prueba_verificado:approved,diagnostico:checks,montos,cantidad_transacciones:cantidadTransacciones,transacciones,detalle_orden:safeStatus(order.status_detail),estado_transaccion:safeStatus(p?.status),detalle_transaccion:safeStatus(p?.status_detail),
       ...registroQA,formularios_habilitados:false});
   }catch{return json(502,{ok:false,error:"No fue posible validar la orden"});}
 });
