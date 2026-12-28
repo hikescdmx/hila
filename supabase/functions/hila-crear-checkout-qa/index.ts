@@ -72,7 +72,7 @@ Deno.serve(async (req) => {
       (prepared.orden_id!==null&&!(typeof prepared.orden_id==="string"&&/^ORDTST[A-Z0-9]{1,64}$/.test(prepared.orden_id)))||
       c?.moneda!=="MXN"||c.cantidad!==input.cantidad||!Number.isInteger(totalCents)||totalCents<1||totalCents>2147483647||
       c.reservable!==false||!Array.isArray(c.salidas)||c.salidas.length!==ids.length||
-      ids.some(id=>c.salidas.filter(s=>s.salida_id===id&&s.venta_habilitada===false&&s.cantidad===input.cantidad).length!==1)||
+      ids.some(id=>c.salidas.filter(s=>(dynamic?(s.catalogo_id||s.salida_id):s.salida_id)===id&&s.venta_habilitada===false&&s.cantidad===input.cantidad).length!==1)||
       (!dynamic&&matches.some(m=>c.salidas.filter(s=>s.salida_id===m.id&&s.experiencia_id===m.experiencia_id).length!==1))){
       return json(409,{ok:false,error:"Cotización no coincide con escenario QA"});
     }
