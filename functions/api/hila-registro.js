@@ -18,6 +18,15 @@ async function read(req){
   for(;;){const {done,value}=await reader.read();if(done)break;n+=value.byteLength;if(n>1024){await reader.cancel();throw Error();}s+=dec.decode(value,{stream:true});}
   return JSON.parse(s+dec.decode());
 }
+function perfilQA(p){
+ const keys=['perfil','seguro','experiencia','condicion','altura','peso','sangre','padecimientos','alergias','mayor','privacidad','salud','emergencia','ack','marketing','fotos'];
+ return !!p&&typeof p==='object'&&!Array.isArray(p)&&Object.keys(p).length===keys.length&&keys.every(k=>Object.prototype.hasOwnProperty.call(p,k))&&
+ ['aventurero_qa','explorador_qa'].includes(p.perfil)&&typeof p.seguro==='boolean'&&
+ ['primera_vez','alguna_vez','seguido'].includes(p.experiencia)&&['basica','regular','buena','muy_buena'].includes(p.condicion)&&
+ [160,170,180].includes(p.altura)&&[55,65,75].includes(p.peso)&&['O+','O-','A+','A-','B+','B-','AB+','AB-','desconocido'].includes(p.sangre)&&
+ ['ninguno','ejemplo_qa'].includes(p.padecimientos)&&['ninguna','ejemplo_qa'].includes(p.alergias)&&
+ ['mayor','privacidad','salud','emergencia','ack'].every(k=>p[k]===true)&&typeof p.marketing==='boolean'&&typeof p.fotos==='boolean';
+}
 export async function onRequest({request,env}){
   if(request.method!=='POST')return fail(405,'Método no permitido');
   if(new URL(request.url).origin!==SITE||request.headers.get('Origin')!==SITE)return fail(403,'Origen no autorizado');
@@ -27,7 +36,7 @@ export async function onRequest({request,env}){
   if(!b||typeof b!=='object'||Array.isArray(b))return fail(400,'Solicitud inválida');
   const a=b.accion,k=Object.keys(b).length,token=/^[a-f0-9]{64}$/;
   const operator=(a==='participantes'&&k===2||a==='emitir'&&k===3&&Number.isInteger(b.numero)&&b.numero>=1&&b.numero<=6)&&UUID.test(b.intento_id||'');
-  const individual=['validar','completar'].includes(a)&&k===2&&typeof b.token==='string'&&token.test(b.token);
+  const individual=(['validar','completar'].includes(a)&&k===2||a==='completar_perfil'&&k===3&&perfilQA(b.perfil))&&typeof b.token==='string'&&token.test(b.token);
   if(!operator&&!individual)return fail(400,'Solicitud inválida');
   if(operator&&!await same(request.headers.get('x-hila-preview-key')||'',env.HILA_PREVIEW_KEY))return fail(403,'Clave de acceso de prueba incorrecta');
   try{
@@ -45,7 +54,7 @@ export async function onRequest({request,env}){
       if(r.numero!==b.numero||!token.test(r.token||''))return fail(502,'Acceso no validado');
       return reply(200,{...base,numero:r.numero,token:r.token});
     }
-    if(a==='completar'&&r.registro_completado!==true)return fail(502,'Registro no confirmado');
-    return reply(200,{...base,numero:r.numero,...(a==='completar'?{registro_completado:true}:{})});
+    if((a==='completar'||a==='completar_perfil')&&r.registro_completado!==true||a==='completar_perfil'&&r.perfil_qa_guardado!==true)return fail(502,'Registro no confirmado');
+    return reply(200,{...base,numero:r.numero,...(['completar','completar_perfil'].includes(a)?{registro_completado:true}:{}) ,...(a==='completar_perfil'?{perfil_qa_guardado:true}:{})});
   }catch{return fail(502,'No fue posible consultar el registro QA');}
 }
