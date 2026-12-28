@@ -51,17 +51,31 @@ Deno.serve(async req=>{
  if(req.method!=='POST')return fail(405,'Método no permitido');
  const qa=Deno.env.get('HILA_QA_KEY')||'',provided=req.headers.get('x-hila-qa-key')||'';
  if(Deno.env.get('SUPABASE_URL')!==PROJECT||qa.length<32)return fail(503,'Configuración QA pendiente');
- if(provided.length>256||!await same(qa,provided))return fail(403,'Acceso no autorizado');
+ const autoKey=Deno.env.get('HILA_CORREOS_AUTO_KEY')||'', autoProvided=req.headers.get('x-hila-correos-auto-key')||'';
+ const manualAuth=provided.length<=256&&await same(qa,provided);
+ const autoAuth=autoKey.length>=32&&autoKey.length<=256&&autoKey!==qa&&autoProvided.length<=256&&await same(autoKey,autoProvided);
+ if(!manualAuth&&!autoAuth)return fail(403,'Acceso no autorizado');
  let body;
  try{if(!req.headers.get('content-type')?.toLowerCase().startsWith('application/json'))return fail(415,'Se requiere JSON');
  const reader=req.body?.getReader();if(!reader)return fail(400,'Solicitud inválida');let n=0,raw='';const decoder=new TextDecoder();for(;;){const {done,value}=await reader.read();if(done)break;n+=value.byteLength;if(n>512){await reader.cancel();return fail(400,'Solicitud demasiado grande');}raw+=decoder.decode(value,{stream:true});}body=JSON.parse(raw+decoder.decode());
- if(!body||typeof body!=='object'||Array.isArray(body)||Object.keys(body).length!==2||!['preparar','enviar'].includes(body.accion)||typeof body.reserva_id!=='string'||!UUID.test(body.reserva_id))return fail(400,'Solicitud inválida');
+ if(!body||typeof body!=='object'||Array.isArray(body))return fail(400,'Solicitud inválida');
+ if(body.accion==='despachar'){
+  if(!autoAuth||Object.keys(body).length!==1)return fail(403,'Despacho automático no autorizado');
+ }else if(!manualAuth||Object.keys(body).length!==2||!['preparar','enviar'].includes(body.accion)||typeof body.reserva_id!=='string'||!UUID.test(body.reserva_id))return fail(400,'Solicitud inválida');
  }catch{return fail(400,'Solicitud inválida');}
  try{
  const db=JSON.parse(Deno.env.get('SUPABASE_SECRET_KEYS')||'{}').default||Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
  if(!db)return fail(503,'Configuración pendiente');
  const headers={'apikey':db,...(db.startsWith('sb_secret_')?{}:{Authorization:'Bearer '+db}),'Content-Type':'application/json'};
  const rpc=async(name,body)=>{const r=await fetch(PROJECT+'/rest/v1/rpc/'+name,{method:'POST',headers,body:JSON.stringify(body),redirect:'error',signal:AbortSignal.timeout(8000)});if(!r.ok)throw Error('RPC QA');return r.json();};
+ const automatic=body.accion==='despachar';
+ if(automatic){
+  const next=await rpc('hila_correos_auto_siguiente_qa',{});
+  if(next?.ok!==true||next.ambiente!=='prueba')return fail(503,'Despacho automático no disponible');
+  if(next.sin_pendientes===true)return reply(200,{ok:true,ambiente:'prueba',sin_pendientes:true,aceptados_ahora:0});
+  if(!UUID.test(next.reserva_id||''))return fail(502,'Cola automática no válida');
+  body.reserva_id=next.reserva_id;
+ }
  const before=await rpc('hila_preparar_correos_qa',{p_reserva_id:body.reserva_id});
  if(before?.ok!==true||before.ambiente!=='prueba')return fail(409,'Reserva QA no elegible');
  const summary=r=>({ok:true,ambiente:'prueba',cantidad:r.cantidad,completos:r.completos,pendientes:r.pendientes,enviados:r.enviados,revision:r.revision});
@@ -69,7 +83,8 @@ Deno.serve(async req=>{
  const key=Deno.env.get('RESEND_API_KEY')||'',to=Deno.env.get('HILA_RESEND_TEST_TO')||'';
  if(!/^re_[A-Za-z0-9_-]{10,}$/.test(key)||!(/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/).test(to)||to.length>254||/\.(test|invalid|example)$|@example\.(com|net|org)$/i.test(to))return fail(503,'Configura la clave de Resend y el destinatario de prueba autorizado');
  let accepted=0,review=0,limited=false;
- for(let i=0;i<8;i++){
+ const max=automatic?2:8;
+ for(let i=0;i<max;i++){
   const event=await rpc('hila_reclamar_correo_qa',{p_reserva_id:body.reserva_id});
   if(event?.limite_qa===true){limited=true;break;}
   if(event?.sin_pendientes===true)break;
@@ -84,7 +99,7 @@ Deno.serve(async req=>{
   const finalized=await rpc('hila_finalizar_correo_qa',{p_evento_id:event.evento_id,p_aceptado:!!providerId,p_proveedor_id:providerId});
   if(finalized?.ok!==true)throw Error('No se pudo finalizar el evento');
   if(providerId)accepted++;else{review++;break;}
-  if(i<7)await new Promise(resolve=>setTimeout(resolve,650));
+  if(i<max-1)await new Promise(resolve=>setTimeout(resolve,650));
  }
  const after=await rpc('hila_preparar_correos_qa',{p_reserva_id:body.reserva_id});
  if(after?.ok!==true)throw Error('No se pudo consultar el resultado');
