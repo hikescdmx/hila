@@ -4,10 +4,11 @@
 const $=id=>document.getElementById(id), pattern=/^[0-9a-f-]{36}\.\d{10}\.[0-9a-f]{64}$/, storage='hila_organizer_qa_v1';
 let access='',busy=false,issuing=false,last='',timer=null,participants=[],links=new Map();
 const fragment=new URLSearchParams(location.hash.slice(1)).get('acceso');
+const recoveryMode=!fragment&&new URLSearchParams(location.search).get('recuperar')==='1';
 if(location.hash)history.replaceState(null,'',location.pathname);
 try{
  if(fragment&&pattern.test(fragment)){access=fragment;sessionStorage.setItem(storage,access);}
- else if(!fragment){const old=sessionStorage.getItem(storage);if(old&&pattern.test(old))access=old;}
+ else if(!fragment&&!recoveryMode){const old=sessionStorage.getItem(storage);if(old&&pattern.test(old))access=old;}
 }catch{}
 function node(tag,cls,t){const n=document.createElement(tag);if(cls)n.className=cls;if(t)n.textContent=t;return n;}
 function stop(){if(timer)clearInterval(timer);timer=null;}
@@ -81,6 +82,23 @@ async function issue(num,renew){
 $('copy-dashboard').addEventListener('click',()=>{if(access)copy(urlFor('mi-aventura.html','acceso',access),'Tu enlace privado se copió. Guárdalo para volver a Mi aventura.');});
 $('close-access').addEventListener('click',()=>{if(confirm('¿Cerrar el acceso de este dispositivo? Asegúrate de haber guardado tu enlace privado.'))locked('Tu acceso se cerró en este dispositivo. Vuelve con el enlace privado que guardaste.');});
 window.addEventListener('focus',()=>sync(true));document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync(true);});
+if(recoveryMode){
+ $('load-title').textContent='Recuperar reserva de prueba';$('load-message').textContent='No inicia otro pago. Solo permite recuperar una reserva QA ya confirmada por Supabase.';
+ $('qa-recovery').hidden=false;$('recover').hidden=true;
+ $('qa-recover-submit').addEventListener('click',async()=>{
+  const btn=$('qa-recover-submit'),id=$('qa-attempt').value.trim(),key=$('qa-key').value;
+  if(btn.disabled)return;
+  if(!/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(id)||key.length<32){$('qa-recover-status').textContent='Introduce el ID y la clave de prueba correctos.';return;}
+  btn.disabled=true;$('qa-recover-status').textContent='Verificando reserva existente…';
+  try{
+   const r=await fetch('/api/hila-mi-aventura',{method:'POST',headers:{'Content-Type':'application/json','x-hila-preview-key':key},body:JSON.stringify({accion:'crear',intento_id:id}),cache:'no-store',redirect:'error'});
+   const d=await r.json();if(!r.ok||d?.ok!==true||d.ambiente!=='prueba'||!pattern.test(d.acceso||'')||!d.acceso.startsWith(id+'.'))throw Error(d.error||'No se recuperó la reserva.');
+   $('qa-key').value='';location.assign(urlFor('mi-aventura.html','acceso',d.acceso));
+  }catch(e){$('qa-recover-status').textContent=e.message||'No se pudo recuperar la reserva de prueba.';}
+  finally{btn.disabled=false;}
+ });
+ return;
+}
 if(!access){locked('Abre el enlace privado de Mi aventura que recibiste al confirmar tu reserva.');return;}
 sync(true);timer=setInterval(()=>sync(false),15000);
 })();
