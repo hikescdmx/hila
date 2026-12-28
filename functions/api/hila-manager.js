@@ -1,0 +1,44 @@
+// HILA Manager: auth individual y RPC restringida. Sin service_role ni claves QA existentes.
+const SITE='https://hila-3xn.pages.dev', SB='https://unzkrabfiwbwovsjsbyj.supabase.co';
+const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const reply=(status,obj)=>new Response(JSON.stringify(obj),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Robots-Tag':'noindex','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'}});
+const fail=(s,error)=>reply(s,{ok:false,error});
+export async function onRequest({request,env}){
+ if(request.method!=='POST')return fail(405,'Método no permitido');
+ if(new URL(request.url).origin!==SITE||request.headers.get('Origin')!==SITE)return fail(403,'Origen no autorizado');
+ const key=env.HILA_SUPABASE_PUBLISHABLE_KEY||'';
+ if(!/^sb_publishable_[A-Za-z0-9_-]+$/.test(key))return fail(503,'Configura HILA_SUPABASE_PUBLISHABLE_KEY en Cloudflare.');
+ if(!request.headers.get('content-type')?.toLowerCase().startsWith('application/json'))return fail(415,'Se requiere JSON');
+ try{
+  const reader=request.body?.getReader();if(!reader)return fail(400,'Solicitud inválida');
+  let size=0,raw='';const dec=new TextDecoder();for(;;){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>2048){await reader.cancel();return fail(400,'Solicitud inválida');}raw+=dec.decode(value,{stream:true});}
+  let b;try{b=JSON.parse(raw+dec.decode());}catch{return fail(400,'Solicitud inválida');}
+  if(!b||typeof b!=='object'||Array.isArray(b))return fail(400,'Solicitud inválida');
+  const base={'apikey':key,'Content-Type':'application/json'};
+  const send=(path,body,headers=base)=>fetch(SB+path,{method:'POST',headers,body:JSON.stringify(body),redirect:'error',cache:'no-store',signal:AbortSignal.timeout(10000)});
+  if(b.accion==='login'){
+   if(Object.keys(b).length!==3||typeof b.email!=='string'||b.email.length>254||!b.email.includes('@')||typeof b.password!=='string'||b.password.length<8||b.password.length>256)return fail(400,'Completa tus credenciales.');
+   const r=await send('/auth/v1/token?grant_type=password',{email:b.email,password:b.password});
+   if(!r.ok)return fail(r.status===429?429:401,'No se pudo iniciar sesión.');
+   const d=await r.json(),token=d.access_token;
+   if(typeof token!=='string'||token.length>8192)return fail(502,'Sesión inválida');
+   // No entregar token a cuentas no autorizadas.
+   const auth={...base,Authorization:'Bearer '+token};
+   const p=await send('/rest/v1/rpc/hila_manager_panel_qa',{},auth);
+   if(!p.ok){await send('/auth/v1/logout?scope=local',{},auth).catch(()=>{});return fail(403,'Cuenta sin acceso a HILA Manager o instalación pendiente.');}
+   const data=await p.json();if(data?.ok!==true||data.ambiente!=='prueba')return fail(403,'Acceso no autorizado');
+   return reply(200,{...data,token});
+  }
+  const bearer=request.headers.get('Authorization')||'';
+  if(!/^Bearer [A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(bearer)||bearer.length>8199)return fail(401,'Inicia sesión nuevamente.');
+  const auth={...base,Authorization:bearer};
+  let path,body;
+  if(b.accion==='panel'&&Object.keys(b).length===1){path='/rest/v1/rpc/hila_manager_panel_qa';body={};}
+  else if(['consultar','exportar'].includes(b.accion)&&Object.keys(b).length===2&&UUID.test(b.participante_id||'')){path='/rest/v1/rpc/hila_manager_ficha_qa';body={p_participante_id:b.participante_id,p_accion:b.accion};}
+  else if(b.accion==='logout'&&Object.keys(b).length===1){await send('/auth/v1/logout?scope=local',{},auth).catch(()=>{});return reply(200,{ok:true});}
+  else return fail(400,'Solicitud inválida');
+  const r=await send(path,body,auth);if(!r.ok)return fail(r.status===401?401:r.status===403?403:502,'No se pudo consultar HILA Manager.');
+  const d=await r.json();if(d?.ambiente!=='prueba'||d.ok!==true)return fail(404,'Ficha de prueba no disponible.');
+  return reply(200,d);
+ }catch{return fail(502,'No se pudo conectar con HILA Manager.');}
+}
