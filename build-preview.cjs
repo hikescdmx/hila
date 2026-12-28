@@ -1,0 +1,42 @@
+// HILA V2: build an isolated visual QA site, never deploy the repository root.
+const fs = require('node:fs');
+const path = require('node:path');
+const root = __dirname;
+const out = path.join(root, 'dist');
+const pages = ['index.html','reservar.html','via-ferrata.html','nevado-de-colima.html','rapel-corral-de-piedra.html','kayak-xochimilco.html','aviso-de-privacidad.html','terminos-y-condiciones.html','politicas-de-cancelacion.html'];
+const scripts = ['hila-booking.js','hila-analytics.js','hila-mapa.js'];
+const media = /\.(?:png|jpe?g|gif|webp|avif|ico|svg|mp4|webm|woff2?|ttf|otf|css)$/i;
+fs.rmSync(out, {recursive:true, force:true});
+fs.mkdirSync(out, {recursive:true});
+const notice = '<div role="status" style="position:fixed;bottom:10px;left:50%;transform:translateX(-50%);z-index:2147483647;background:#193f2c;color:white;font:600 12px/1.3 system-ui;padding:6px 12px;border-radius:18px;white-space:nowrap;pointer-events:none">HILA V2 · PRUEBA · Sin pagos reales</div>';
+for (const file of pages) {
+  const html = fs.readFileSync(path.join(root,file),'utf8');
+  if (!/<\/body>/i.test(html)) throw new Error('HTML inválido: '+file);
+  fs.writeFileSync(path.join(out,file),html.replace(/<\/body>/i,notice+'</body>'));
+}
+for (const file of scripts) fs.copyFileSync(path.join(root,file),path.join(out,file));
+function copyMedia(dir,recursive) {
+  if (!fs.existsSync(path.join(root,dir))) return;
+  for (const entry of fs.readdirSync(path.join(root,dir),{withFileTypes:true})) {
+    if (entry.name.startsWith('.')) continue;
+    const rel = path.join(dir,entry.name);
+    if (recursive && entry.isDirectory()) copyMedia(rel,true);
+    if (entry.isFile() && media.test(entry.name)) {
+      fs.mkdirSync(path.dirname(path.join(out,rel)),{recursive:true});
+      fs.copyFileSync(path.join(root,rel),path.join(out,rel));
+    }
+  }
+}
+copyMedia('.',false);
+copyMedia('img',true);
+copyMedia('assets',true);
+fs.writeFileSync(path.join(out,'_headers'),[
+  '/*',
+  '  X-Robots-Tag: noindex, nofollow',
+  "  Content-Security-Policy: script-src 'self' 'unsafe-inline'; connect-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'",
+  '  X-Content-Type-Options: nosniff',
+  '  Referrer-Policy: no-referrer',
+  ''
+].join('\n'));
+fs.writeFileSync(path.join(out,'robots.txt'),'User-agent: *\nDisallow: /\n');
+console.log('HILA V2: visual QA build ready. External requests/forms blocked; private QA and SQL excluded.');
