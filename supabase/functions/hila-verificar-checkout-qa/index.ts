@@ -113,6 +113,18 @@ Deno.serve(async req => {
       mensualidades:Number.isInteger(t?.payment_method?.installments)&&t.payment_method.installments>=1&&t.payment_method.installments<=120?t.payment_method.installments:null,
       sin_reembolso:noEntries(t?.refunds),sin_contracargo:noEntries(t?.chargebacks)
     })):[];
+    let liberado=snapshot.liberado===true;
+    // Nunca liberar por el reloj local. Solo por estado terminal consultado al proveedor, sin indicios de pago.
+    const terminal=["canceled","expired"].includes(order.status);
+    const trans=order.transactions;
+    const estructuraSegura=trans==null||(typeof trans==="object"&&!Array.isArray(trans)&&Object.keys(trans).every(k=>k==="payments")&&(trans.payments==null||Array.isArray(trans.payments)));
+    const sinCobro=estructuraSegura&&zeroOrAbsent(order.total_paid_amount)&&entries.every(t=>["failed","canceled","expired"].includes(t?.status)&&zeroOrAbsent(t?.paid_amount)&&zeroOrAbsent(t?.confirmed_amount))&&[order.refunds,order.chargebacks,...entries.flatMap(t=>[t?.refunds,t?.chargebacks])].every(noEntries);
+    if(snapshot.dinamico===true&&!snapshot.confirmado&&!liberado&&terminal&&sinCobro){
+      const freed=await fetch(project+"/rest/v1/rpc/hila_liberar_checkout_dinamico_qa",{method:"POST",redirect:"error",headers,body:JSON.stringify({p_intento_id:input.intento_id,p_orden_id:orderId,p_monto_centavos:expected,p_estado:order.status}),signal:AbortSignal.timeout(8000)});
+      if(!freed.ok||(await freed.json())?.liberado!==true)return json(502,{ok:false,error:"Liberación QA pendiente"});
+      liberado=true;
+    }
+    if(approved&&liberado)return json(409,{ok:false,error:"Pago tardío: requiere revisión manual. No se confirmó otra reserva."});
     let registroQA={reserva_registrada:snapshot.confirmado,reserva_creada:false,reintento:false,registro_participantes:snapshot.confirmado?quantity:0};
     if(approved&&input.registrar_reserva_qa===true){
       const db=await fetch("https://unzkrabfiwbwovsjsbyj.supabase.co/rest/v1/rpc/hila_confirmar_checkout_prueba",{
@@ -132,6 +144,6 @@ Deno.serve(async req => {
     return json(200,{ok:true,ambiente:"prueba",orden_id:orderId,
       estado_mp:["created","processed","action_required","processing","failed","refunded","canceled","expired","charged_back"].includes(order.status)?order.status:"otro",
       total_mxn:(expected/100).toFixed(2),cantidad:quantity,confirmado_en_bd:snapshot.confirmado||registroQA.reserva_registrada,pago_prueba_verificado:approved,diagnostico:checks,montos,cantidad_transacciones:cantidadTransacciones,transacciones,detalle_orden:safeStatus(order.status_detail),estado_transaccion:safeStatus(p?.status),detalle_transaccion:safeStatus(p?.status_detail),
-      ...registroQA,formularios_habilitados:false});
+      ...registroQA,apartado_liberado:liberado,formularios_habilitados:false});
   }catch{return json(502,{ok:false,error:"No fue posible validar la orden"});}
 });
