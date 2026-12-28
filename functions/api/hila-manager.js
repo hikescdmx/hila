@@ -35,10 +35,17 @@ export async function onRequest({request,env}){
   let path,body;
   if(b.accion==='panel'&&Object.keys(b).length===1){path='/rest/v1/rpc/hila_manager_panel_qa';body={};}
   else if(['consultar','exportar'].includes(b.accion)&&Object.keys(b).length===2&&UUID.test(b.participante_id||'')){path='/rest/v1/rpc/hila_manager_ficha_qa';body={p_participante_id:b.participante_id,p_accion:b.accion};}
+  else if(b.accion==='experiencias'&&Object.keys(b).length===1){path='/rest/v1/rpc/hila_manager_experiencias_qa';body={};}
+  else if(b.accion==='guardar_salida'){
+   const fields=['accion','id','revision','salida_base_id','experiencia_id','fecha_salida','fecha_regreso','precio_centavos','capacidad','estado_plan'];
+   const date=/^\d{4}-\d{2}-\d{2}$/;
+   if(Object.keys(b).length!==fields.length||!fields.every(k=>Object.hasOwn(b,k))||(b.id!==null&&!UUID.test(b.id||''))||(b.salida_base_id!==null&&!UUID.test(b.salida_base_id||''))||!Number.isInteger(b.revision)||b.revision<0||typeof b.experiencia_id!=='string'||!(/^[a-z0-9_-]{2,40}$/).test(b.experiencia_id)||!date.test(b.fecha_salida)||!date.test(b.fecha_regreso)||!Number.isInteger(b.precio_centavos)||b.precio_centavos<100||b.precio_centavos>100000000||!Number.isInteger(b.capacidad)||b.capacidad<1||b.capacidad>1000||!['abierta','cerrada'].includes(b.estado_plan))return fail(400,'Revisa los datos de la salida.');
+   path='/rest/v1/rpc/hila_manager_guardar_salida_qa';body=Object.fromEntries(fields.slice(1).map(k=>['p_'+k,b[k]]));
+  }
   else if(b.accion==='logout'&&Object.keys(b).length===1){await send('/auth/v1/logout?scope=local',{},auth).catch(()=>{});return reply(200,{ok:true});}
   else return fail(400,'Solicitud inválida');
   const r=await send(path,body,auth);if(!r.ok)return fail(r.status===401?401:r.status===403?403:502,'No se pudo consultar HILA Manager.');
-  const d=await r.json();if(d?.ambiente!=='prueba'||d.ok!==true)return fail(404,'Ficha de prueba no disponible.');
+  const d=await r.json();if(d?.ambiente!=='prueba')return fail(502,'Respuesta de prueba inválida.');if(d.ok!==true)return fail(b.accion==='guardar_salida'?409:404,typeof d.error==='string'?d.error:'Información de prueba no disponible.');
   return reply(200,d);
  }catch{return fail(502,'No se pudo conectar con HILA Manager.');}
 }
