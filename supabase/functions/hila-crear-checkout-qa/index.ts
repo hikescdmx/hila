@@ -20,7 +20,7 @@ Deno.serve(async (req) => {
   for(let i=0;i<a.length;i++) diff |= a[i]^b[i];
   if(diff!==0) return json(403,{ok:false,error:"Acceso QA denegado"});
   // Solo permite un intento explícito de QA (UUID v4); reusar en caso de timeout.
-  let input;
+  let input, dynamic=false;
   try {
     if (!req.headers.get("content-type")?.toLowerCase().startsWith("application/json")) return json(415,{ok:false,error:"Se requiere application/json"});
     const reader=req.body?.getReader();
@@ -35,10 +35,10 @@ Deno.serve(async (req) => {
       raw+=decoder.decode(value,{stream:true});
     }
     input=JSON.parse(raw+decoder.decode());
+    dynamic=Array.isArray(input?.salidas);
     if(!input || typeof input!=="object" || Array.isArray(input) ||
        Object.keys(input).length!==3 || typeof input.intento_id!=="string" ||
-       !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(input.intento_id)||!Array.isArray(input.experiencias)||input.experiencias.length<1||input.experiencias.length>4||
-       input.experiencias.some(x=>!["vf","col","rap","kay"].includes(x))||new Set(input.experiencias).size!==input.experiencias.length||
+       !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(input.intento_id)||!(dynamic?Array.isArray(input.salidas)&&input.salidas.length>=1&&input.salidas.length<=4&&input.salidas.every(x=>typeof x==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(x))&&new Set(input.salidas).size===input.salidas.length&&!Object.hasOwn(input,"experiencias"):Array.isArray(input.experiencias)&&input.experiencias.length>=1&&input.experiencias.length<=4&&input.experiencias.every(x=>["vf","col","rap","kay"].includes(x))&&new Set(input.experiencias).size===input.experiencias.length&&!Object.hasOwn(input,"salidas"))||
        !Number.isInteger(input.cantidad)||input.cantidad<1||input.cantidad>6) {
       return json(400,{ok:false,error:"Se requiere intento_id UUID v4, experiencias y cantidad; no se aceptan importes ni datos personales"});
     }
@@ -48,29 +48,32 @@ Deno.serve(async (req) => {
     const key=modern || Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
     if(!key) return json(503,{ok:false,error:"Configuración de base de datos pendiente"});
     const headers={apikey:key,...(modern?{}:{Authorization:"Bearer "+key})};
-    const url=new URL("/rest/v1/salidas",project);
-    url.searchParams.set("select","id,experiencia_id,venta_habilitada");
-    const list=await fetch(url,{headers,signal:AbortSignal.timeout(8000)});
-    if(!list.ok) return json(502,{ok:false,error:"No fue posible consultar catálogo"});
-    const rows=await list.json();
-    if(!Array.isArray(rows)||rows.length!==4||rows.some(s=>s.venta_habilitada!==false)) return json(409,{ok:false,error:"QA requiere catálogo de cuatro salidas con ventas cerradas"});
-    const matches=rows.filter(s=>input.experiencias.includes(s.experiencia_id));
-    if(matches.length!==input.experiencias.length||new Set(matches.map(s=>s.experiencia_id)).size!==matches.length||
-      matches.some(s=>typeof s.id!=="string"||! /^[0-9a-f-]{36}$/.test(s.id)))
-      return json(409,{ok:false,error:"Salida de QA no disponible"});
     const rpc=async(name,body)=>fetch(new URL("/rest/v1/rpc/"+name,project),{
       method:"POST",headers:{...headers,"Content-Type":"application/json"},redirect:"error",
       body:JSON.stringify(body),signal:AbortSignal.timeout(8000)
     });
-    const quote=await rpc("hila_preparar_checkout_prueba",{p_intento_id:input.intento_id,p_salidas:matches.map(s=>s.id),p_cantidad:input.cantidad});
+    let matches, ids;
+    if(dynamic){ids=input.salidas;}
+    else{
+      const list=await rpc("hila_checkout_originales_qa",{});
+      if(!list.ok)return json(502,{ok:false,error:"No fue posible consultar catálogo histórico"});
+      const rows=await list.json();
+      if(!Array.isArray(rows)||rows.length!==4||rows.some(s=>s.venta_habilitada!==false))return json(409,{ok:false,error:"Catálogo histórico QA no válido"});
+      matches=rows.filter(s=>input.experiencias.includes(s.experiencia_id));
+      if(matches.length!==input.experiencias.length||new Set(matches.map(s=>s.experiencia_id)).size!==matches.length||matches.some(s=>typeof s.id!=="string"||! /^[0-9a-f-]{36}$/.test(s.id)))return json(409,{ok:false,error:"Salida QA no disponible"});
+      ids=matches.map(s=>s.id);
+    }
+    const quote=await rpc(dynamic?"hila_preparar_checkout_dinamico_qa":"hila_preparar_checkout_prueba",{p_intento_id:input.intento_id,p_salidas:ids,p_cantidad:input.cantidad});
     if(!quote.ok)return json(409,{ok:false,error:"No fue posible preparar selección QA"});
     const prepared=await quote.json(),c=prepared?.cotizacion;
+    if(prepared?.ok===false)return json(409,{ok:false,error:"No hay cupo suficiente o cambió la selección"});
     const totalCents=c?.total_centavos;
     if(prepared?.intento_id!==input.intento_id||prepared.confirmado!==false||
       (prepared.orden_id!==null&&!(typeof prepared.orden_id==="string"&&/^ORDTST[A-Z0-9]{1,64}$/.test(prepared.orden_id)))||
       c?.moneda!=="MXN"||c.cantidad!==input.cantidad||!Number.isInteger(totalCents)||totalCents<1||totalCents>2147483647||
-      c.reservable!==false||!Array.isArray(c.salidas)||c.salidas.length!==matches.length||
-      matches.some(m=>c.salidas.filter(s=>s.salida_id===m.id&&s.experiencia_id===m.experiencia_id&&s.venta_habilitada===false&&s.cantidad===input.cantidad).length!==1)){
+      c.reservable!==false||!Array.isArray(c.salidas)||c.salidas.length!==ids.length||
+      ids.some(id=>c.salidas.filter(s=>s.salida_id===id&&s.venta_habilitada===false&&s.cantidad===input.cantidad).length!==1)||
+      (!dynamic&&matches.some(m=>c.salidas.filter(s=>s.salida_id===m.id&&s.experiencia_id===m.experiencia_id).length!==1))){
       return json(409,{ok:false,error:"Cotización no coincide con escenario QA"});
     }
     const total=(totalCents/100).toFixed(2);
@@ -82,7 +85,7 @@ Deno.serve(async (req) => {
       body:JSON.stringify({
         type:"online",processing_mode:"manual",total_amount:total,external_reference:reference,
         payer:{email:"hila-qa@example.com"},
-        items:[{title:"PRUEBA HILA - "+matches.length+" experiencia(s), "+input.cantidad+" participante(s)",unit_price:total,quantity:1}]
+        items:[{title:"PRUEBA HILA - "+ids.length+" experiencia(s), "+input.cantidad+" participante(s)",unit_price:total,quantity:1}]
       }),signal:AbortSignal.timeout(12000)
     });
     if(upstream.status!==201 && upstream.status!==200) {
@@ -161,7 +164,7 @@ Deno.serve(async (req) => {
     if(linked?.ok!==true||linked.intento_id!==input.intento_id||linked.orden_id!==order.id||linked.total_centavos!==totalCents)
       return json(502,{ok:false,error:"Vínculo de orden no validado"});
     return json(201,{ok:true,ambiente:"prueba",orden_id:order.id,estado:"created",intento_id:input.intento_id,
-      cantidad:input.cantidad,experiencias:matches.length,descuento_pct:c.descuento_pct,
+      cantidad:input.cantidad,experiencias:ids.length,descuento_pct:c.descuento_pct,
       total_mxn:total,checkout_url:checkout.href,reserva_creada:false,pago_confirmado:false,estado_verificado:true});
   } catch {
     return json(502,{ok:false,error:"No fue posible crear/verificar la orden. Reintenta con el mismo intento_id"});
