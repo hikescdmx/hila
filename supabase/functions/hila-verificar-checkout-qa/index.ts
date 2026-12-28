@@ -64,7 +64,13 @@ Deno.serve(async req => {
     };
     if(Object.values(verified).some(v=>!v)) return json(409,{ok:false,error:"Orden no coincide con prueba HILA",diagnostico:verified});
     const payments=order.transactions?.payments;
-    const p=Array.isArray(payments)&&payments.length===1?payments[0]:null;
+    const entries=Array.isArray(payments)?payments:[];
+    const credited=entries.filter(t=>t?.status==="processed"&&t?.status_detail==="accredited");
+    const p=credited.length===1?credited[0]:null;
+    // A failed retry is harmless only if it was never paid or confirmed.
+    const zeroOrAbsent=v=>v==null||cents(v)===0;
+    const otherAttemptsSafe=!!p&&entries.length<=50&&entries.every(t=>t===p||
+      t?.status==="failed"&&zeroOrAbsent(t.paid_amount)&&zeroOrAbsent(t.confirmed_amount));
     // El importe de compra no cambia por financiarlo: paid_amount puede incluir intereses.
     const paid=cents(p?.paid_amount), totalPaid=cents(order.total_paid_amount);
     const installments=p?.payment_method?.installments;
@@ -73,14 +79,15 @@ Deno.serve(async req => {
     const checks={
       estado_processed:order.status==="processed",
       detalle_compatible:order.status_detail==null||order.status_detail===""||order.status_detail==="accredited",
-      una_transaccion:!!p,
+      una_transaccion_acreditada:credited.length===1,
+      otros_intentos_sin_cobro:otherAttemptsSafe,
       transaccion_acreditada:p?.status==="processed"&&p?.status_detail==="accredited",
       importe_transaccion:cents(p?.amount)===expected,
       importe_pagado:paid===expected||(paid!==null&&paid>expected&&financed),
       total_pagado_compatible:paid!==null&&(totalPaid===paid||(order.total_paid_amount==null&&paid===expected)),
       importe_confirmado_compatible:p?.confirmed_amount==null||cents(p.confirmed_amount)===expected||cents(p.confirmed_amount)===paid&&paid!==null,
-      sin_reembolso:[order.refunds,order.transactions?.refunds,p?.refunds].every(noEntries),
-      sin_contracargo:[order.chargebacks,order.transactions?.chargebacks,p?.chargebacks].every(noEntries)
+      sin_reembolso:[order.refunds,order.transactions?.refunds,...entries.map(t=>t?.refunds)].every(noEntries),
+      sin_contracargo:[order.chargebacks,order.transactions?.chargebacks,...entries.map(t=>t?.chargebacks)].every(noEntries)
     };
     const approved=Object.values(checks).every(Boolean);
     // Diagnóstico privado: solo importes numéricos de esta orden QA validada.
