@@ -29,6 +29,10 @@ export async function onRequest({request,env}){
   let fn,payload;
   if(b.accion==='crear'&&Object.keys(b).length===4&&Array.isArray(b.experiencias)&&b.experiencias.length>=1&&b.experiencias.length<=4&&b.experiencias.every(x=>['vf','col','rap','kay'].includes(x))&&new Set(b.experiencias).size===b.experiencias.length&&Number.isInteger(b.cantidad)&&b.cantidad>=1&&b.cantidad<=6){
     fn='hila-crear-checkout-qa';payload={intento_id:b.intento_id,experiencias:b.experiencias,cantidad:b.cantidad};
+  }else if(b.accion==='crear_dinamico'&&Object.keys(b).length===4&&Array.isArray(b.salidas)&&b.salidas.length>=1&&b.salidas.length<=4&&b.salidas.every(x=>typeof x==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(x))&&new Set(b.salidas).size===b.salidas.length&&Number.isInteger(b.cantidad)&&b.cantidad>=1&&b.cantidad<=6){
+    fn='hila-crear-checkout-qa';payload={intento_id:b.intento_id,salidas:b.salidas,cantidad:b.cantidad};
+  }else if(b.accion==='estado_dinamico'&&Object.keys(b).length===2){
+    fn='hila-verificar-checkout-qa';payload={intento_id:b.intento_id,registrar_reserva_qa:true};
   }else if(b.accion==='estado'&&Object.keys(b).length===2){
     fn='hila-verificar-checkout-qa';payload={intento_id:b.intento_id};
   }else return fail(400,'Acción o selección inválida');
@@ -37,12 +41,12 @@ export async function onRequest({request,env}){
     if(!upstream.ok)return fail(upstream.status===409?409:502,'No fue posible completar la consulta QA. Conserva el intento y consulta su estado.');
     const r=await upstream.json();
     if(r?.ok!==true||r.ambiente!=='prueba'||!ORDER.test(r.orden_id||'')||!money(r.total_mxn))return fail(502,'Respuesta QA no validada');
-    if(b.accion==='crear'){
+    if(b.accion==='crear'||b.accion==='crear_dinamico'){
       const u=new URL(r.checkout_url);
-      if(r.intento_id!==b.intento_id||r.cantidad!==b.cantidad||r.experiencias!==b.experiencias.length||r.estado!=='created'||r.estado_verificado!==true||r.pago_confirmado!==false||r.reserva_creada!==false||u.origin!=='https://www.mercadopago.com.mx'||u.pathname!=='/checkout/v1/redirect'||u.username||u.password||u.searchParams.get('order_id')!==r.orden_id)return fail(502,'Orden de prueba no validada');
+      if(r.intento_id!==b.intento_id||r.cantidad!==b.cantidad||r.experiencias!==(b.salidas||b.experiencias).length||r.estado!=='created'||r.estado_verificado!==true||r.pago_confirmado!==false||r.reserva_creada!==false||u.origin!=='https://www.mercadopago.com.mx'||u.pathname!=='/checkout/v1/redirect'||u.username||u.password||u.searchParams.get('order_id')!==r.orden_id)return fail(502,'Orden de prueba no validada');
       return reply(201,{ok:true,total_mxn:r.total_mxn,orden_id:r.orden_id,checkout_url:u.href});
     }
     const confirmed=r.pago_prueba_verificado===true&&r.confirmado_en_bd===true&&r.reserva_registrada===true&&r.registro_participantes===r.cantidad&&Number.isInteger(r.cantidad)&&r.cantidad>=1&&r.cantidad<=6;
-    return reply(200,{ok:true,estado_mp:['created','processed','processing','action_required','failed','refunded','canceled','expired','charged_back'].includes(r.estado_mp)?r.estado_mp:'otro',total_mxn:r.total_mxn,pago_verificado:r.pago_prueba_verificado===true,reserva_confirmada:confirmed,participantes:confirmed?r.cantidad:0,formularios_habilitados:false});
+    return reply(200,{ok:true,estado_mp:['created','processed','processing','action_required','failed','refunded','canceled','expired','charged_back'].includes(r.estado_mp)?r.estado_mp:'otro',total_mxn:r.total_mxn,pago_verificado:r.pago_prueba_verificado===true,reserva_confirmada:confirmed,apartado_liberado:r.apartado_liberado===true,participantes:confirmed?r.cantidad:0,formularios_habilitados:false});
   }catch{return fail(502,'No fue posible consultar el servidor QA. Revisa el estado antes de crear otra orden.');}
 }
