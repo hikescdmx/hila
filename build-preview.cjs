@@ -31,6 +31,8 @@ function copyMedia(dir,recursive) {
 copyMedia('.',false);
 copyMedia('img',true);
 copyMedia('assets',true);
+// Raster copy of the existing HILA logo for email clients that do not support SVG.
+fs.writeFileSync(path.join(out,'hila-email-logo.png'),Buffer.from(fs.readFileSync(path.join(root,'hila-email-logo.png.b64'),'utf8').trim(),'base64'));
 fs.writeFileSync(path.join(out,'_headers'),[
   '/*',
   '  X-Robots-Tag: noindex, nofollow',
