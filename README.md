@@ -27,3 +27,11 @@ Requiere desplegar la función de QA y emitir un token privado desde Supabase
 (ver supabase/README.md, fase 4.4). No utiliza claves de administración.
 El formulario muestra únicamente datos ficticios, comprueba acceso contra el
 backend y registra el fixture. No es la landing de ventas ni procesa cobros.
+
+## Antes de lanzamiento · migración obligatoria de autenticación
+
+El panel Supabase anuncia retiro de las claves legacy a principios de 2027. HILA V2 usa temporalmente HILA_SUPABASE_ANON_KEY (JWT anon) en Cloudflare para las Edge Functions QA con verificación JWT actual. Antes de producción (y antes del retiro, si es anterior): migrar a claves publishable y autenticación de servidor/usuarios vigente; preservar verificación de firmas webhook, permisos mínimos, RLS y separación QA/producción; actualizar variables y probar flujos completos. No desactivar JWT sin una comprobación de autenticación equivalente en servidor. No enviar service_role, MP tokens ni HILA_QA_KEY al navegador. Rotar/revocar claves antiguas una vez verificado el reemplazo. **Bloqueante para lanzamiento.**
+
+### Cloudflare QA conectado
+
+El proyecto de prueba hila-3xn.pages.dev usa funciones Pages y secretos HILA_PREVIEW_KEY, HILA_QA_KEY y HILA_SUPABASE_ANON_KEY. La página usa solo clave de acceso de pruebas introducida por operador, no guarda credenciales. El checkout abre Mercado Pago de prueba y consulta el estado; no confirma desde navegador ni permite habilitar formularios. El webhook debe registrar la reserva. No introducir datos reales. La URL pública está restringida para las operaciones de QA por clave, no para navegación visual. Antes de producción usar autenticación de usuario, controles de abuso y recuperación/expiración de los intentos.
