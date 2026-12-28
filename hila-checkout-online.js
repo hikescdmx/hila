@@ -32,8 +32,7 @@ async function request(action){
       link.href=url.href;link.classList.remove('hide');link.style.display='block';create.hidden=true;create.style.display='none';
       msg('Orden generada por '+fmt(data.total_mxn)+'. Abre Mercado Pago en otra pestaña, paga con la tarjeta de prueba y regresa aquí para consultar el estado.');
     }else if(data.reserva_confirmada){
-      link.style.display='none';create.hidden=true;create.style.display='none';check.hidden=true;check.style.display='none';reset.hidden=false;reset.style.display='block';key.value='';key.parentNode.hidden=true;key.parentNode.style.display='none';
-      msg('¡Pago de prueba confirmado! Supabase registró '+data.participantes+' participante(s). Importe de la reserva: '+fmt(data.total_mxn)+'. Los formularios aún no están habilitados en este flujo.');
+      confirmPaid(data);
     }else if(data.pago_verificado){
       msg('Pago acreditado; esperando a que el webhook confirme la reserva en Supabase. Vuelve a consultar en unos segundos.');
     }else{
@@ -42,6 +41,86 @@ async function request(action){
   }catch{msg('No pudimos completar la conexión. Conserva esta pestaña y consulta el estado antes de reintentar.');}
   finally{busy=false;toggle();}
 }
+let regBusy=false,paid=null,regList,regRefresh,regProgress,regStatus;
+function node(tag,cls,t){const n=document.createElement(tag);if(cls)n.className=cls;if(t)n.textContent=t;return n;}
+function confirmPaid(data){
+  if(!Number.isInteger(data.participantes)||data.participantes!==attempt.cantidad||!/^\d{1,10}\.\d{2}$/.test(data.total_mxn))throw Error();
+  paid=data;
+  const third=document.querySelector('[data-step="3"]');
+  document.querySelectorAll('[data-step]').forEach(s=>s.classList.toggle('hide',s!==third));
+  document.querySelectorAll('.steps span').forEach((s,i)=>s.classList.toggle('on',i<3));
+  $('flow').dataset.stage='3';$('pay-title').textContent='¡Pago de prueba confirmado!';
+  $('payment-celebration').classList.remove('hide');$('pay-status').textContent='Tu reserva de prueba está registrada en Supabase.';
+  $('pay-status').dataset.status='approved';
+  $('sum3').replaceChildren();
+  const names={vf:'Hike + vía ferrata',col:'Nevado de Colima',rap:'Rapel en Corral de Piedra',kay:'Kayak al amanecer'};
+  for(const id of attempt.experiencias){const row=node('div','l');row.append(node('span','',names[id]),node('strong','',String(data.participantes)+' persona(s)'));$('sum3').append(row);}
+  const total=node('div','l');total.append(node('strong','','Importe de la reserva'),node('strong','tot',fmt(data.total_mxn)+' MXN'));$('sum3').append(total);
+  $('payment-help').textContent='Pago simulado. No se realizó un cargo real ni se emitió un boleto.';
+  ['after-payment','retry-payment','review-payment'].forEach(id=>$(id).classList.add('hide'));
+  [link,create,check].forEach(n=>{n.hidden=true;n.style.display='none';});
+  third.append(panel);panel.hidden=false;panel.querySelector('h2').textContent='Registro de participantes';
+  msg('Genera un enlace privado por persona. Los perfiles contienen exclusivamente datos ficticios.');
+  if(!regList){
+    regProgress=node('p','demo-status','Consultando participantes…');regProgress.setAttribute('role','status');
+    regList=node('div');regStatus=node('p','demo-secondary');regStatus.setAttribute('role','status');
+    regRefresh=node('button','btn ghost','Actualizar progreso');regRefresh.type='button';regRefresh.addEventListener('click',loadParticipants);
+    panel.insertBefore(regProgress,reset);panel.insertBefore(regList,reset);panel.insertBefore(regRefresh,reset);panel.insertBefore(regStatus,reset);
+  }
+  $('pay-title').focus({preventScroll:true});window.scrollTo(0,0);loadParticipants();
+}
+async function regRequest(accion,numero){
+  if(key.value.length<32)throw Error('Introduce tu clave HILA_PREVIEW_KEY.');
+  const body={accion,intento_id:attempt.id,...(numero?{numero}:{})};
+  const r=await fetch('/api/hila-registro',{method:'POST',headers:{'Content-Type':'application/json','x-hila-preview-key':key.value},body:JSON.stringify(body),cache:'no-store'});
+  const d=await r.json();
+  if(!r.ok||d.ok!==true||d.ambiente!=='prueba'||d.datos_ficticios!==true)throw Error(d.error||'Registro de prueba no disponible.');
+  return d;
+}
+function regToggle(v){regBusy=v;regRefresh.disabled=v;regList.querySelectorAll('button').forEach(b=>b.disabled=v);}
+async function loadParticipants(){
+  if(regBusy||!paid)return;
+  regToggle(true);regStatus.textContent='';
+  try{
+    const d=await regRequest('participantes'),ps=d.participantes;
+    if(!Array.isArray(ps)||ps.length!==paid.participantes||ps.some((p,i)=>p.numero!==i+1||!['pendiente','completado'].includes(p.estado)))throw Error('Participantes no validados.');
+    const done=ps.filter(p=>p.estado==='completado').length;
+    regProgress.textContent=done+' de '+ps.length+' registros completados';
+    regList.replaceChildren();
+    for(const p of ps){
+      const card=node('div');card.style.cssText='padding:12px 0;border-bottom:1px solid #d6e1d9';
+      card.append(node('strong','','Participante '+p.numero),node('p','demo-secondary',p.estado==='completado'?'✓ Registro completado':'Pendiente de registro'));
+      if(p.estado==='pendiente'){
+        const button=node('button','btn ghost','Generar enlace individual');button.type='button';
+        const output=node('div');output.style.marginTop='8px';card.append(button,output);
+        button.addEventListener('click',async()=>{
+          if(regBusy)return;
+          if(!window.confirm('Se generará un acceso válido durante 24 horas. Esto invalida cualquier enlace anterior de este participante.'))return;
+          regToggle(true);regStatus.textContent='';
+          try{
+            const r=await regRequest('emitir',p.numero);
+            if(r.numero!==p.numero||!(/^[a-f0-9]{64}$/).test(r.token))throw Error('Acceso no validado.');
+            const u=new URL('/registro-qa.html',location.origin);u.hash='token='+r.token;
+            const a=node('a','btn','Abrir registro del participante '+p.numero);a.href=u.href;a.target='_blank';a.rel='noopener noreferrer';a.style.cssText='display:block;text-align:center;text-decoration:none';
+            const cp=node('button','back','Copiar enlace privado');cp.type='button';cp.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(u.href);regStatus.textContent='Enlace copiado.';}catch{regStatus.textContent='Abre el enlace directamente.';}});
+            output.replaceChildren(a,cp);button.textContent='Generar nuevo enlace';
+          }catch(e){regStatus.textContent=e.message||'No se pudo emitir el acceso.';}
+          finally{regToggle(false);}
+        });
+      }
+      regList.append(card);
+    }
+    if(done===ps.length){
+      regProgress.textContent='¡Todo listo! '+done+' de '+ps.length+' registros completados.';
+      $('pay-title').textContent='¡Tu aventura está lista!';$('flow').dataset.stage='5';
+      document.querySelectorAll('.steps span').forEach(s=>s.classList.add('on'));
+      thirdKicker();msg('Prueba completada. No se enviaron correos ni se emitieron boletos reales.');
+      reset.hidden=false;reset.style.display='block';
+    }
+  }catch(e){regStatus.textContent=e.message||'No se pudo consultar el progreso.';}
+  finally{regToggle(false);}
+}
+function thirdKicker(){document.querySelector('[data-step="3"] .kicker').textContent='Paso 5 de 5 · Registro completado';}
 pay.textContent='Continuar a Mercado Pago de prueba';
 document.addEventListener('click',function(e){
   if(e.target!==pay)return;e.preventDefault();e.stopImmediatePropagation();
