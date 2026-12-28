@@ -1,4 +1,13 @@
 // HILA-dev only: registration access and synthetic participant records.
+function perfilQA(p){
+ const keys=['perfil','seguro','experiencia','condicion','altura','peso','sangre','padecimientos','alergias','mayor','privacidad','salud','emergencia','ack','marketing','fotos'];
+ return !!p&&typeof p==='object'&&!Array.isArray(p)&&Object.keys(p).length===keys.length&&keys.every(k=>Object.prototype.hasOwnProperty.call(p,k))&&
+ ['aventurero_qa','explorador_qa'].includes(p.perfil)&&typeof p.seguro==='boolean'&&
+ ['primera_vez','alguna_vez','seguido'].includes(p.experiencia)&&['basica','regular','buena','muy_buena'].includes(p.condicion)&&
+ [160,170,180].includes(p.altura)&&[55,65,75].includes(p.peso)&&['O+','O-','A+','A-','B+','B-','AB+','AB-','desconocido'].includes(p.sangre)&&
+ ['ninguno','ejemplo_qa'].includes(p.padecimientos)&&['ninguna','ejemplo_qa'].includes(p.alergias)&&
+ ['mayor','privacidad','salud','emergencia','ack'].every(k=>p[k]===true)&&typeof p.marketing==='boolean'&&typeof p.fotos==='boolean';
+}
 Deno.serve(async req=>{
   const project='https://unzkrabfiwbwovsjsbyj.supabase.co', uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/, tokenPattern=/^[a-f0-9]{64}$/;
   const json=(status,data)=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'}});
@@ -14,12 +23,12 @@ Deno.serve(async req=>{
     if(!req.headers.get('content-type')?.toLowerCase().startsWith('application/json'))return fail(415,'Se requiere JSON');
     const reader=req.body?.getReader();if(!reader)return fail(400,'Solicitud inválida');
     let size=0,raw='';const dec=new TextDecoder();
-    for(;;){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>512){await reader.cancel();return fail(413,'Solicitud demasiado grande');}raw+=dec.decode(value,{stream:true});}
+    for(;;){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>1024){await reader.cancel();return fail(413,'Solicitud demasiado grande');}raw+=dec.decode(value,{stream:true});}
     input=JSON.parse(raw+dec.decode());if(!input||typeof input!=='object'||Array.isArray(input))return fail(400,'Solicitud inválida');
   }catch{return fail(400,'Solicitud inválida');}
   const action=input.accion, keys=Object.keys(input).length;
   const operator=(action==='participantes'&&keys===2||action==='emitir'&&keys===3&&Number.isInteger(input.numero)&&input.numero>=1&&input.numero<=6)&&typeof input.intento_id==='string'&&uuid.test(input.intento_id);
-  const individual=(action==='validar'&&keys===2||action==='completar'&&keys===2)&&typeof input.token==='string'&&tokenPattern.test(input.token);
+  const individual=(action==='validar'&&keys===2||action==='completar'&&keys===2||action==='completar_perfil'&&keys===3&&perfilQA(input.perfil))&&typeof input.token==='string'&&tokenPattern.test(input.token);
   if(!operator&&!individual)return fail(400,'Solicitud inválida; no se aceptan datos personales');
   try{
     const dbKey=JSON.parse(Deno.env.get('SUPABASE_SECRET_KEYS')||'{}').default||Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
@@ -60,8 +69,9 @@ Deno.serve(async req=>{
     const ps=await participants(p.reserva_id);
     if(!ps?.some(x=>x.id===p.id&&x.estado==='pendiente'))return fail(403,'Acceso inválido');
     if(action==='validar')return json(200,{ok:true,ambiente:'prueba',numero:p.numero,datos_ficticios:true});
-    const completed=await rpc('hila_completar_participante_prueba',args);
-    if(completed?.ok!==true||completed.ambiente!=='prueba'||completed.numero!==p.numero||completed.token_consumido!==true||completed.estado!=='completado')return fail(403,'Acceso inválido, vencido o utilizado');
-    return json(200,{ok:true,ambiente:'prueba',numero:p.numero,datos_ficticios:true,registro_completado:true});
+    const variable=action==='completar_perfil';
+    const completed=await rpc(variable?'hila_completar_perfil_prueba':'hila_completar_participante_prueba',variable?{...args,p_perfil:input.perfil}:args);
+    if(completed?.ok!==true||completed.ambiente!=='prueba'||completed.numero!==p.numero||completed.token_consumido!==true||completed.estado!=='completado'||(variable&&completed.perfil_qa_guardado!==true))return fail(403,'Acceso inválido, vencido o utilizado');
+    return json(200,{ok:true,ambiente:'prueba',numero:p.numero,datos_ficticios:true,registro_completado:true,...(variable?{perfil_qa_guardado:true}:{})});
   }catch{return fail(502,'No se pudo confirmar la operación de registro QA');}
 });
