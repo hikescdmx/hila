@@ -3,8 +3,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const root = __dirname;
 const out = path.join(root, 'dist');
-const pages = ['index.html','reservar.html','via-ferrata.html','nevado-de-colima.html','rapel-corral-de-piedra.html','kayak-xochimilco.html','aviso-de-privacidad.html','terminos-y-condiciones.html','politicas-de-cancelacion.html'];
-const scripts = ['hila-booking.js','hila-analytics.js','hila-mapa.js','hila-checkout-online.js'];
+const pages = ['index.html','reservar.html','via-ferrata.html','nevado-de-colima.html','rapel-corral-de-piedra.html','kayak-xochimilco.html','aviso-de-privacidad.html','terminos-y-condiciones.html','politicas-de-cancelacion.html','registro-qa.html'];
+const scripts = ['hila-booking.js','hila-analytics.js','hila-mapa.js','hila-checkout-online.js','hila-registro-web-qa.js'];
 const media = /\.(?:png|jpe?g|gif|webp|avif|ico|svg|mp4|webm|woff2?|ttf|otf|css)$/i;
 fs.rmSync(out, {recursive:true, force:true});
 fs.mkdirSync(out, {recursive:true});
@@ -12,6 +12,7 @@ const notice = '<div role="status" style="position:fixed;bottom:10px;left:50%;tr
 for (const file of pages) {
   let html = fs.readFileSync(path.join(root,file),'utf8');
   if(file==='reservar.html') html=html.replace(/<\/body>/i,'<script defer src="hila-checkout-online.js"></script></body>');
+  if(file==='registro-qa.html') html=html.replace('hila-registro-qa.js','hila-registro-web-qa.js').replace('Prueba local','Prueba web').replace('connect-src https://unzkrabfiwbwovsjsbyj.supabase.co',"connect-src 'self'").replace('Pega el acceso individual de prueba que generaste para tu reserva.','Valida el acceso individual de prueba que recibiste.');
   if (!/<\/body>/i.test(html)) throw new Error('HTML inválido: '+file);
   fs.writeFileSync(path.join(out,file),html.replace(/<\/body>/i,notice+'</body>'));
 }
