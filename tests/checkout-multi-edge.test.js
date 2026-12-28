@@ -4,11 +4,12 @@ const code=fs.readFileSync(path.join(__dirname,'../supabase/functions/hila-crear
 const id='1961de29-845c-448d-8580-c2afb365f198',ord='ORDTST123';
 const rows=['vf','col','rap','kay'].map((experiencia_id,i)=>({id:'12345678-1234-4123-8123-123456789ab'+i,experiencia_id,venta_habilitada:false}));
 const env={SUPABASE_URL:'https://unzkrabfiwbwovsjsbyj.supabase.co',SUPABASE_SECRET_KEYS:'{"default":"fake-db"}',HILA_QA_KEY:'fake-qa-key-for-unit-test-only-123456789',MP_TEST_ACCESS_TOKEN:'fake-token'};
-let handler,calls=[],badQuote=false,badBind=false,badOrder=false,confirmed=false,linked=null,status='created';
+let handler,calls=[],badQuote=false,noStock=false,badBind=false,badOrder=false,confirmed=false,linked=null,status='created';
 vm.runInNewContext(code,{Deno:{env:{get:k=>env[k]},serve:h=>handler=h},URL,Response,AbortSignal,TextDecoder,TextEncoder,crypto,fetch:async(url,options)=>{
   const u=new URL(url);calls.push(u.pathname);
-  if(u.pathname==='/rest/v1/salidas')return Response.json(rows);
-  if(u.pathname==='/rest/v1/rpc/hila_preparar_checkout_prueba'){
+  if(u.pathname==='/rest/v1/rpc/hila_checkout_originales_qa')return Response.json(rows);
+  if(['/rest/v1/rpc/hila_preparar_checkout_prueba','/rest/v1/rpc/hila_preparar_checkout_dinamico_qa'].includes(u.pathname)){
+    if(noStock)return Response.json({ok:false,ambiente:'prueba',error:'Sin cupo'});
     assert.deepEqual(JSON.parse(options.body),{p_intento_id:id,p_salidas:[rows[0].id,rows[1].id],p_cantidad:2});
     return Response.json({intento_id:id,orden_id:linked,confirmado:confirmed,cotizacion:{moneda:'MXN',cantidad:badQuote?1:2,total_centavos:2071000,descuento_pct:5,reservable:false,
       salidas:rows.slice(0,2).map(s=>({salida_id:s.id,experiencia_id:s.experiencia_id,venta_habilitada:false,cantidad:2}))}});
@@ -38,6 +39,10 @@ const post=(b=body,key=env.HILA_QA_KEY)=>handler(new Request('https://example.te
   badOrder=true;assert.equal((await post()).status,502);badOrder=false;
   linked='ORDTSTOTHER';assert.equal((await post()).status,502);linked=ord;
   status='processed';assert.equal((await post()).status,502);status='created';
-  confirmed=true;assert.equal((await post()).status,409);
+  confirmed=true;assert.equal((await post()).status,409);confirmed=false;linked=null;
+  const dyn={intento_id:id,salidas:[rows[0].id,rows[1].id],cantidad:2};
+  calls=[];noStock=true;assert.equal((await post(dyn)).status,409);assert(!calls.includes('/v1/orders'));noStock=false;
+  calls=[];const dynResult=await post(dyn);assert.equal(dynResult.status,201);assert(calls.includes('/rest/v1/rpc/hila_preparar_checkout_dinamico_qa'));assert(!calls.includes('/rest/v1/rpc/hila_checkout_originales_qa'));
+  assert.equal((await post({...dyn,salidas:[rows[0].id,rows[0].id]})).status,400);
   console.log('OK: checkout múltiple QA, selección, precio persistido, orden y vínculo antes de mostrar checkout.');
 })().catch(e=>{console.error(e);process.exitCode=1});
