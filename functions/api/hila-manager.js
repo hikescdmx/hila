@@ -56,7 +56,12 @@ export async function onRequest({request,env}){
   }
   else if(['reembolso_iniciar','reembolso_consultar'].includes(b.accion)&&Object.keys(b).length===2&&UUID.test(b.id||'')){
    const r=await fetch(SB+'/functions/v1/hila-reembolso-qa',{method:'POST',headers:auth,body:JSON.stringify({id:b.id,accion:b.accion==='reembolso_iniciar'?'iniciar':'consultar'}),redirect:'error',cache:'no-store',signal:AbortSignal.timeout(45000)});
-   const d=await r.json();if(d?.ambiente!=='prueba')return fail(502,'Respuesta de reembolso QA no disponible. Consulta el estado antes de intentar otra operación.');
+   let d;try{d=await r.json();}catch{d=null;}
+   if(d?.ambiente!=='prueba'){
+    if(r.status===401||r.status===403)return fail(409,'Supabase rechazó la autenticación de la Edge Function (HTTP '+r.status+'). Revisa su configuración JWT; no se confirma ningún reembolso.');
+    if(r.status===404)return fail(409,'Edge Function hila-reembolso-qa no encontrada (HTTP 404). Revisa el despliegue.');
+    return fail(502,'Edge Function sin respuesta QA válida (HTTP '+r.status+'). Consulta el estado antes de intentar otra operación.');
+   }
    if(!r.ok||d.ok!==true)return fail(r.status===401?401:r.status===403?403:409,typeof d.error==='string'?d.error:'No se pudo verificar el reembolso QA.');
    return reply(200,d);
   }
