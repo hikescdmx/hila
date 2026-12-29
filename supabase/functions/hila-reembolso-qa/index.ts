@@ -42,30 +42,42 @@ Deno.serve(async req=>{
   const empty=v=>v==null||Array.isArray(v)&&v.length===0;
   const baseOK=o=>o?.id===q.orden_id&&o.external_reference==="hila-checkout-qa-"+q.reserva_id&&o.country_code==="MEX"&&o.currency==="MXN"&&cents(o.total_amount)===original;
   // Una transacción acreditada; se admite financiación verificada por el proveedor.
-  const single=o=>Array.isArray(o?.transactions?.payments)&&o.transactions.payments.length===1?o.transactions.payments[0]:null;
-  const paymentOK=p=>p&&/^PAY[A-Z0-9]{1,80}$/.test(p.id||"")&&cents(p.amount)===original;
-  const noChargeback=o=>empty(o.chargebacks)&&empty(o.transactions?.chargebacks)&&empty(single(o)?.chargebacks);
+  const entries=o=>Array.isArray(o?.transactions?.payments)&&o.transactions.payments.length>=1&&o.transactions.payments.length<=50?o.transactions.payments:null;
+  const paymentId=p=>/^PAY[A-Z0-9]{1,80}$/.test(p?.id||"");
+  const uniqueIds=ps=>!!ps&&ps.every(paymentId)&&new Set(ps.map(p=>p.id)).size===ps.length;
+  const zeroOrAbsent=v=>v==null||cents(v)===0;
+  // Same conservative retry rule as checkout: only terminal failed attempts with no charge.
+  const failedWithoutCharge=p=>p?.status==="failed"&&zeroOrAbsent(p.paid_amount)&&zeroOrAbsent(p.confirmed_amount)&&empty(p.refunds)&&empty(p.chargebacks);
+  const credited=o=>{const ps=entries(o);if(!uniqueIds(ps))return null;const paid=ps.filter(p=>p.status==="processed"&&p.status_detail==="accredited");return paid.length===1?paid[0]:null;};
+  const othersSafe=(o,p)=>{const ps=entries(o);return uniqueIds(ps)&&!!p&&ps.some(x=>x.id===p.id)&&ps.every(x=>x.id===p.id||failedWithoutCharge(x));};
+  const paymentOK=p=>p&&paymentId(p)&&cents(p.amount)===original;
+  const noChargeback=o=>empty(o.chargebacks)&&empty(o.transactions?.chargebacks)&&!!entries(o)&&entries(o).every(p=>empty(p.chargebacks));
+  const noRefunds=o=>empty(o.refunds)&&empty(o.transactions?.refunds)&&!!entries(o)&&entries(o).every(p=>empty(p.refunds));
   const mxn=n=>n===null?'no disponible':(n/100).toFixed(2)+' MXN';
   const blocker=o=>{
    if(!baseOK(o))return "La orden de prueba no coincide con la reserva.";
-   const p=single(o);
-   if(!p)return "Este primer reembolso QA requiere una sola transacción. Mercado Pago reporta "+(Array.isArray(o?.transactions?.payments)?o.transactions.payments.length:"un listado no disponible")+".";
-   if(!empty(o.refunds)||!empty(o.transactions?.refunds)||!empty(p.refunds))return "La orden presenta registros de devolución previa. No se enviará otra devolución.";
+   const ps=entries(o),p=credited(o),n=Array.isArray(o?.transactions?.payments)?o.transactions.payments.length:null;
+   if(!uniqueIds(ps))return "No fue posible validar los identificadores de las transacciones de la orden.";
+   if(!noRefunds(o))return "La orden presenta registros de devolución previa. No se enviará otra devolución.";
    if(!noChargeback(o))return "La orden presenta información de contracargo. Requiere revisión.";
-   if(o.status_detail==="partially_refunded"||o.status!=="processed"||p.status!=="processed"||p.status_detail!=="accredited")return "La orden o el pago no está en estado acreditado válido para esta prueba.";
+   if(!p)return "La orden reporta "+n+" transacción(es), pero no existe exactamente un pago acreditado. Requiere revisión.";
+   if(!othersSafe(o,p))return "Hay otro intento con estado incierto o indicios de cobro. No se iniciará un reembolso hasta conciliarlo.";
+   if(o.status!=="processed"||!(o.status_detail==null||o.status_detail===""||o.status_detail==="accredited"))return "La orden no está en estado acreditado válido para esta prueba.";
    if(!/^PAY[A-Z0-9]{1,80}$/.test(p.id||""))return "Mercado Pago no proporcionó un identificador de transacción con el formato esperado.";
    if(cents(p.amount)!==original)return "Importe de transacción distinto del registrado: "+mxn(cents(p.amount))+". Reserva: "+mxn(original)+".";
    const paid=cents(p.paid_amount),installments=p?.payment_method?.installments;
    const financed=p?.payment_method?.type==="credit_card"&&Number.isInteger(installments)&&installments>=2&&installments<=12;
    if(paid===null||paid>2147483647||paid<original||paid>original&&!financed)return "Importe pagado incompatible con una financiación de tarjeta verificada: "+mxn(paid)+". Reserva: "+mxn(original)+".";
    if(cents(o.total_paid_amount)!==paid&&!(o.total_paid_amount==null&&paid===original))return "El importe total pagado de la orden no coincide con la transacción: "+mxn(cents(o.total_paid_amount))+".";
-   if(p.confirmed_amount!=null&&cents(p.confirmed_amount)!==original&&cents(p.confirmed_amount)!==paid)return "El importe confirmado no coincide: "+mxn(cents(p.confirmed_amount))+". Reserva: "+mxn(expected)+".";
+   if(p.confirmed_amount!=null&&cents(p.confirmed_amount)!==original&&cents(p.confirmed_amount)!==paid)return "El importe confirmado no coincide: "+mxn(cents(p.confirmed_amount))+". Reserva: "+mxn(original)+".";
    return null;
   };
   const paymentMeta=p=>({pagado_mp_centavos:cents(p.paid_amount),mensualidades_mp:Number.isInteger(p.payment_method?.installments)&&p.payment_method.installments>=1&&p.payment_method.installments<=12?p.payment_method.installments:null,transaccion_mp_id:p.id});
   let observed={pagado_mp_centavos:q.pagado_mp_centavos??null,mensualidades_mp:q.mensualidades_mp??null,transaccion_mp_id:q.transaccion_mp_id??null};
-  const confirmed=o=>{const p=single(o),rs=o?.transactions?.refunds;
-   if(!baseOK(o)||(partial?o.status!=="processed"||o.status_detail!=="partially_refunded":o.status!=="refunded")||!paymentOK(p)||!noChargeback(o)||!Array.isArray(rs)||rs.length!==1||!observed.transaccion_mp_id||observed.pagado_mp_centavos===null||p.id!==observed.transaccion_mp_id)return null;
+  const confirmed=o=>{const ps=entries(o),p=ps?.find(x=>x.id===observed.transaccion_mp_id),rs=o?.transactions?.refunds;
+   const statusOK=partial?o.status==="processed"&&o.status_detail==="partially_refunded":o.status==="refunded"||(o.status==="processed"&&o.status_detail==="refunded");
+   // Refund confirmation is bound to the exact payment we authorized, never to a failed retry.
+   if(!baseOK(o)||!statusOK||!paymentOK(p)||!othersSafe(o,p)||!noChargeback(o)||!Array.isArray(rs)||rs.length!==1||!observed.transaccion_mp_id||observed.pagado_mp_centavos===null)return null;
    const r=rs[0],amount=cents(r?.amount);
    if(r?.status!=="processed"||r.transaction_id!==p.id||!/^REF[A-Z0-9]{1,80}$/.test(r.id||"")||
     (amount!==expected&&(partial||amount!==observed.pagado_mp_centavos)))return null;
@@ -78,7 +90,7 @@ Deno.serve(async req=>{
   // Si ya hubo una intención, únicamente consultar. Jamás repetir el envío de dinero.
   if(q.estado!=="elegible"){const ref=confirmed(o);return record(ref?"confirmado":"revision",ref);}
   const bloqueo=blocker(o);if(bloqueo)return fail(409,bloqueo);
-  const metadata=paymentMeta(single(o));
+  const metadata=paymentMeta(credited(o)),multiple=entries(o).length>1;
   if(b.accion==="consultar")return output("elegible",metadata);
   const claim=await prep("iniciar");
   if(claim?.ok!==true)return fail(409,claim?.error||"No se pudo autorizar el intento QA.");
@@ -88,7 +100,7 @@ Deno.serve(async req=>{
   if(observedResult?.ok!==true||observedResult.ambiente!=="prueba")throw Error("No se guardó la instantánea del pago");
   observed=metadata;
   // Se reclama UNA vez antes de realizar POST; en fallo de red solo se permite consultar.
-  try{await fetch(url+"/refund",{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json","X-Idempotency-Key":b.id},body:partial?JSON.stringify({transactions:[{id:metadata.transaccion_mp_id,amount:(expected/100).toFixed(2)}]}):"{}",redirect:"error",signal:AbortSignal.timeout(10000)});}catch{}
+  try{await fetch(url+"/refund",{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json","X-Idempotency-Key":b.id},body:partial?JSON.stringify({transactions:[{id:metadata.transaccion_mp_id,amount:(expected/100).toFixed(2)}]}):multiple?JSON.stringify({transactions:[{id:metadata.transaccion_mp_id}]}):"{}",redirect:"error",signal:AbortSignal.timeout(10000)});}catch{}
   try{o=await get();}catch{return record("revision");}
   const ref=confirmed(o);return record(ref?"confirmado":"revision",ref);
  }catch{return fail(502,"No fue posible verificar el reembolso QA. Si ya se inició, utiliza Consultar estado; no crees otro intento.");}
