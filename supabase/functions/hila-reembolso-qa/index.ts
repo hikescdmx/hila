@@ -44,9 +44,21 @@ Deno.serve(async req=>{
   const single=o=>Array.isArray(o?.transactions?.payments)&&o.transactions.payments.length===1?o.transactions.payments[0]:null;
   const paymentOK=p=>p&&/^PAY[A-Z0-9]{1,80}$/.test(p.id||"")&&cents(p.amount)===expected;
   const noChargeback=o=>empty(o.chargebacks)&&empty(o.transactions?.chargebacks)&&empty(single(o)?.chargebacks);
-  const payable=o=>{const p=single(o);return baseOK(o)&&o.status==="processed"&&paymentOK(p)&&p.status==="processed"&&p.status_detail==="accredited"&&cents(p.paid_amount)===expected&&
-   (o.total_paid_amount==null||cents(o.total_paid_amount)===expected)&&(p.confirmed_amount==null||cents(p.confirmed_amount)===expected)&&
-   empty(o.refunds)&&empty(o.transactions?.refunds)&&empty(p.refunds)&&noChargeback(o);};
+  const mxn=n=>n===null?'no disponible':(n/100).toFixed(2)+' MXN';
+  const blocker=o=>{
+   if(!baseOK(o))return "La orden de prueba no coincide con la reserva.";
+   const p=single(o);
+   if(!p)return "Este primer reembolso QA requiere una sola transacción. Mercado Pago reporta "+(Array.isArray(o?.transactions?.payments)?o.transactions.payments.length:"un listado no disponible")+".";
+   if(!empty(o.refunds)||!empty(o.transactions?.refunds)||!empty(p.refunds))return "La orden presenta registros de devolución previa. No se enviará otra devolución.";
+   if(!noChargeback(o))return "La orden presenta información de contracargo. Requiere revisión.";
+   if(o.status!=="processed"||p.status!=="processed"||p.status_detail!=="accredited")return "La orden o el pago no está en estado acreditado válido para esta prueba.";
+   if(!/^PAY[A-Z0-9]{1,80}$/.test(p.id||""))return "Mercado Pago no proporcionó un identificador de transacción con el formato esperado.";
+   if(cents(p.amount)!==expected)return "Importe de transacción distinto del registrado: "+mxn(cents(p.amount))+". Reserva: "+mxn(expected)+".";
+   if(cents(p.paid_amount)!==expected)return "Importe pagado distinto del precio de la reserva (posible financiamiento): "+mxn(cents(p.paid_amount))+". Reserva: "+mxn(expected)+". Prueba con una compra de contado.";
+   if(o.total_paid_amount!=null&&cents(o.total_paid_amount)!==expected)return "El importe total pagado de la orden no coincide: "+mxn(cents(o.total_paid_amount))+". Reserva: "+mxn(expected)+".";
+   if(p.confirmed_amount!=null&&cents(p.confirmed_amount)!==expected)return "El importe confirmado no coincide: "+mxn(cents(p.confirmed_amount))+". Reserva: "+mxn(expected)+".";
+   return null;
+  };
   const confirmed=o=>{const p=single(o),rs=o?.transactions?.refunds;if(!baseOK(o)||o.status!=="refunded"||!paymentOK(p)||!noChargeback(o)||!Array.isArray(rs)||rs.length!==1)return null;
    const r=rs[0];return r?.status==="processed"&&r.transaction_id===p.id&&cents(r.amount)===expected&&/^REF[A-Z0-9]{1,80}$/.test(r.id||"")?r.id:null;};
   const record=async(estado,ref=null)=>{const v=await rpc("hila_reembolso_resultado_qa",{p_id:b.id,p_orden_id:q.orden_id,p_importe_centavos:expected,p_estado:estado,p_referencia:ref},svcHeaders);
@@ -55,8 +67,8 @@ Deno.serve(async req=>{
   if(!baseOK(o))return fail(409,"Orden de prueba no coincide.");
   // Si ya hubo una intención, únicamente consultar. Jamás repetir el envío de dinero.
   if(q.estado!=="elegible"){const ref=confirmed(o);return record(ref?"confirmado":"revision",ref);}
+  const bloqueo=blocker(o);if(bloqueo)return fail(409,bloqueo);
   if(b.accion==="consultar")return output("elegible");
-  if(!payable(o))return fail(409,"La primera prueba requiere un único pago acreditado sin diferencia de financiación ni devolución previa.");
   const claim=await prep("iniciar");
   if(claim?.ok!==true)return fail(409,claim?.error||"No se pudo autorizar el intento QA.");
   if(claim.ambiente!=="prueba"||claim.solicitud_id!==q.solicitud_id||claim.reserva_id!==q.reserva_id||claim.orden_id!==q.orden_id||claim.importe_centavos!==expected||claim.estado!=="solicitado"||claim.enviar!==true)return output(claim.estado==="confirmado"?"confirmado":"revision");
