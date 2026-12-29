@@ -219,7 +219,7 @@ do $$ begin
 end $$;
 -- Prueba de regresión transaccional con compras QA existentes. No persiste ninguna devolución simulada.
 -- Si no hay una compra multi-experiencia elegible, no habilitar el nuevo alcance.
-do $
+do $$
 declare r public.reservas; u uuid; orden text; ss uuid[]; nn integer[]; sub_ss uuid[]; sub_nn integer[];
  q jsonb; fullq jsonb; res jsonb; sid uuid; caso integer; esperado integer; neto bigint; resto_bruto bigint; resto_neto bigint; ajuste bigint; fecha date;
 begin
@@ -281,7 +281,7 @@ begin
   end;
   if exists(select 1 from public.hila_reembolsos_qa f where f.reserva_id=r.id) or exists(select 1 from public.hila_cupos_cancelados_qa k where k.reserva_id=r.id) then raise exception 'La simulación no se revirtió'; end if;
  end loop;
-end $;
+end $$;
 
 commit;
 select 'Cancelación por experiencia QA instalada. Simulaciones revertidas. Sin dinero real.' as resultado,(select count(*) from public.salidas where venta_habilitada) as ventas_habilitadas;
