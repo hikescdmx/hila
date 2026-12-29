@@ -1,4 +1,4 @@
-// HILA-dev. Solo devoluciones completas de órdenes ORDTST. Mantener JWT habilitado.
+// HILA-dev. Devoluciones completas y primera devolución parcial de órdenes ORDTST. Mantener JWT habilitado.
 // El operador se autentica mediante su JWT y el RPC valida su autorización.
 Deno.serve(async req=>{
  const project="https://unzkrabfiwbwovsjsbyj.supabase.co";
@@ -32,17 +32,18 @@ Deno.serve(async req=>{
   const q=await prep("consultar");
   if(q?.ok!==true)return fail(q?.acceso===false?403:409,typeof q?.error==="string"?q.error:"Solicitud no elegible.");
   if(q.ambiente!=="prueba"||q.solicitud_id!==b.id||!uuid.test(q.reserva_id||"")||!/^ORDTST[A-Z0-9]{1,64}$/.test(q.orden_id||"")||!Number.isSafeInteger(q.importe_centavos)||q.importe_centavos<=0||!["elegible","solicitado","revision","confirmado"].includes(q.estado))return fail(502,"Respuesta de prueba no válida.");
-  const expected=q.importe_centavos;
-  const output=(estado,meta={})=>reply(200,{ok:true,ambiente:"prueba",estado,importe_centavos:expected,pagado_mp_centavos:meta.pagado_mp_centavos??q.pagado_mp_centavos??null,mensualidades_mp:meta.mensualidades_mp??q.mensualidades_mp??null,reembolso_mp_centavos:meta.reembolso_mp_centavos??q.reembolso_mp_centavos??null});
+  const expected=q.importe_centavos,original=q.precio_reserva_centavos,partial=q.tipo==='parcial';
+  if(!Number.isSafeInteger(original)||original<expected||!['total','parcial'].includes(q.tipo)||partial!==(expected<original))return fail(502,"Instala el control de reembolsos parciales QA antes de continuar.");
+  const output=(estado,meta={})=>reply(200,{ok:true,ambiente:"prueba",estado,importe_centavos:expected,precio_reserva_centavos:original,tipo:q.tipo,pagado_mp_centavos:meta.pagado_mp_centavos??q.pagado_mp_centavos??null,mensualidades_mp:meta.mensualidades_mp??q.mensualidades_mp??null,reembolso_mp_centavos:meta.reembolso_mp_centavos??q.reembolso_mp_centavos??null});
   if(q.estado==="confirmado")return output("confirmado");
   const url="https://api.mercadopago.com/v1/orders/"+encodeURIComponent(q.orden_id);
   const get=async()=>{const r=await fetch(url,{method:"GET",headers:{Authorization:"Bearer "+token},redirect:"error",signal:AbortSignal.timeout(8000)});if(r.status!==200)throw Error("Consulta MP");return r.json();};
   const cents=v=>{if(typeof v==="number"&&Number.isFinite(v))v=String(v);if(typeof v!=="string"||!/^\d{1,12}(?:\.\d{1,2})?$/.test(v))return null;const [w,f=""]=v.split(".");return Number(w)*100+Number(f.padEnd(2,"0"));};
   const empty=v=>v==null||Array.isArray(v)&&v.length===0;
-  const baseOK=o=>o?.id===q.orden_id&&o.external_reference==="hila-checkout-qa-"+q.reserva_id&&o.country_code==="MEX"&&o.currency==="MXN"&&cents(o.total_amount)===expected;
+  const baseOK=o=>o?.id===q.orden_id&&o.external_reference==="hila-checkout-qa-"+q.reserva_id&&o.country_code==="MEX"&&o.currency==="MXN"&&cents(o.total_amount)===original;
   // Una transacción acreditada; se admite financiación verificada por el proveedor.
   const single=o=>Array.isArray(o?.transactions?.payments)&&o.transactions.payments.length===1?o.transactions.payments[0]:null;
-  const paymentOK=p=>p&&/^PAY[A-Z0-9]{1,80}$/.test(p.id||"")&&cents(p.amount)===expected;
+  const paymentOK=p=>p&&/^PAY[A-Z0-9]{1,80}$/.test(p.id||"")&&cents(p.amount)===original;
   const noChargeback=o=>empty(o.chargebacks)&&empty(o.transactions?.chargebacks)&&empty(single(o)?.chargebacks);
   const mxn=n=>n===null?'no disponible':(n/100).toFixed(2)+' MXN';
   const blocker=o=>{
@@ -51,24 +52,23 @@ Deno.serve(async req=>{
    if(!p)return "Este primer reembolso QA requiere una sola transacción. Mercado Pago reporta "+(Array.isArray(o?.transactions?.payments)?o.transactions.payments.length:"un listado no disponible")+".";
    if(!empty(o.refunds)||!empty(o.transactions?.refunds)||!empty(p.refunds))return "La orden presenta registros de devolución previa. No se enviará otra devolución.";
    if(!noChargeback(o))return "La orden presenta información de contracargo. Requiere revisión.";
-   if(o.status!=="processed"||p.status!=="processed"||p.status_detail!=="accredited")return "La orden o el pago no está en estado acreditado válido para esta prueba.";
+   if(o.status_detail==="partially_refunded"||o.status!=="processed"||p.status!=="processed"||p.status_detail!=="accredited")return "La orden o el pago no está en estado acreditado válido para esta prueba.";
    if(!/^PAY[A-Z0-9]{1,80}$/.test(p.id||""))return "Mercado Pago no proporcionó un identificador de transacción con el formato esperado.";
-   if(cents(p.amount)!==expected)return "Importe de transacción distinto del registrado: "+mxn(cents(p.amount))+". Reserva: "+mxn(expected)+".";
+   if(cents(p.amount)!==original)return "Importe de transacción distinto del registrado: "+mxn(cents(p.amount))+". Reserva: "+mxn(original)+".";
    const paid=cents(p.paid_amount),installments=p?.payment_method?.installments;
    const financed=p?.payment_method?.type==="credit_card"&&Number.isInteger(installments)&&installments>=2&&installments<=12;
-   if(paid===null||paid>2147483647||paid<expected||paid>expected&&!financed)return "Importe pagado incompatible con una financiación de tarjeta verificada: "+mxn(paid)+". Reserva: "+mxn(expected)+".";
-   if(cents(o.total_paid_amount)!==paid&&!(o.total_paid_amount==null&&paid===expected))return "El importe total pagado de la orden no coincide con la transacción: "+mxn(cents(o.total_paid_amount))+".";
-   if(p.confirmed_amount!=null&&cents(p.confirmed_amount)!==expected&&cents(p.confirmed_amount)!==paid)return "El importe confirmado no coincide: "+mxn(cents(p.confirmed_amount))+". Reserva: "+mxn(expected)+".";
+   if(paid===null||paid>2147483647||paid<original||paid>original&&!financed)return "Importe pagado incompatible con una financiación de tarjeta verificada: "+mxn(paid)+". Reserva: "+mxn(original)+".";
+   if(cents(o.total_paid_amount)!==paid&&!(o.total_paid_amount==null&&paid===original))return "El importe total pagado de la orden no coincide con la transacción: "+mxn(cents(o.total_paid_amount))+".";
+   if(p.confirmed_amount!=null&&cents(p.confirmed_amount)!==original&&cents(p.confirmed_amount)!==paid)return "El importe confirmado no coincide: "+mxn(cents(p.confirmed_amount))+". Reserva: "+mxn(expected)+".";
    return null;
   };
   const paymentMeta=p=>({pagado_mp_centavos:cents(p.paid_amount),mensualidades_mp:Number.isInteger(p.payment_method?.installments)&&p.payment_method.installments>=1&&p.payment_method.installments<=12?p.payment_method.installments:null,transaccion_mp_id:p.id});
   let observed={pagado_mp_centavos:q.pagado_mp_centavos??null,mensualidades_mp:q.mensualidades_mp??null,transaccion_mp_id:q.transaccion_mp_id??null};
   const confirmed=o=>{const p=single(o),rs=o?.transactions?.refunds;
-   if(!baseOK(o)||o.status!=="refunded"||!paymentOK(p)||!noChargeback(o)||!Array.isArray(rs)||rs.length!==1||
-    (observed.transaccion_mp_id!==null&&p.id!==observed.transaccion_mp_id))return null;
+   if(!baseOK(o)||(partial?o.status!=="processed"||o.status_detail!=="partially_refunded":o.status!=="refunded")||!paymentOK(p)||!noChargeback(o)||!Array.isArray(rs)||rs.length!==1||!observed.transaccion_mp_id||observed.pagado_mp_centavos===null||p.id!==observed.transaccion_mp_id)return null;
    const r=rs[0],amount=cents(r?.amount);
    if(r?.status!=="processed"||r.transaction_id!==p.id||!/^REF[A-Z0-9]{1,80}$/.test(r.id||"")||
-    (amount!==expected&&(observed.pagado_mp_centavos===null||amount!==observed.pagado_mp_centavos)))return null;
+    (amount!==expected&&(partial||amount!==observed.pagado_mp_centavos)))return null;
    return {id:r.id,amount};
   };
   const record=async(estado,ref=null)=>{const v=await rpc("hila_reembolso_resultado_fin_qa",{p_id:b.id,p_orden_id:q.orden_id,p_importe_centavos:expected,p_estado:estado,p_referencia:ref?.id??null,p_reembolso_mp_centavos:ref?.amount??null},svcHeaders);
@@ -82,13 +82,13 @@ Deno.serve(async req=>{
   if(b.accion==="consultar")return output("elegible",metadata);
   const claim=await prep("iniciar");
   if(claim?.ok!==true)return fail(409,claim?.error||"No se pudo autorizar el intento QA.");
-  if(claim.ambiente!=="prueba"||claim.solicitud_id!==q.solicitud_id||claim.reserva_id!==q.reserva_id||claim.orden_id!==q.orden_id||claim.importe_centavos!==expected||claim.estado!=="solicitado"||claim.enviar!==true)return output(claim.estado==="confirmado"?"confirmado":"revision");
+  if(claim.ambiente!=="prueba"||claim.solicitud_id!==q.solicitud_id||claim.reserva_id!==q.reserva_id||claim.orden_id!==q.orden_id||claim.importe_centavos!==expected||claim.precio_reserva_centavos!==original||claim.tipo!==q.tipo||claim.estado!=="solicitado"||claim.enviar!==true)return output(claim.estado==="confirmado"?"confirmado":"revision");
   // Se guarda la instantánea autorizada del proveedor ANTES del único POST.
   const observedResult=await rpc("hila_reembolso_datos_pago_qa",{p_id:b.id,p_orden_id:q.orden_id,p_importe_centavos:expected,p_pagado_mp_centavos:metadata.pagado_mp_centavos,p_mensualidades:metadata.mensualidades_mp,p_transaccion:metadata.transaccion_mp_id},svcHeaders);
   if(observedResult?.ok!==true||observedResult.ambiente!=="prueba")throw Error("No se guardó la instantánea del pago");
   observed=metadata;
   // Se reclama UNA vez antes de realizar POST; en fallo de red solo se permite consultar.
-  try{await fetch(url+"/refund",{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json","X-Idempotency-Key":b.id},body:"{}",redirect:"error",signal:AbortSignal.timeout(10000)});}catch{}
+  try{await fetch(url+"/refund",{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json","X-Idempotency-Key":b.id},body:partial?JSON.stringify({transactions:[{id:metadata.transaccion_mp_id,amount:(expected/100).toFixed(2)}]}):"{}",redirect:"error",signal:AbortSignal.timeout(10000)});}catch{}
   try{o=await get();}catch{return record("revision");}
   const ref=confirmed(o);return record(ref?"confirmado":"revision",ref);
  }catch{return fail(502,"No fue posible verificar el reembolso QA. Si ya se inició, utiliza Consultar estado; no crees otro intento.");}
