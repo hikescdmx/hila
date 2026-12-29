@@ -41,6 +41,19 @@ export async function onRequest({request,env}){
   else if(b.accion==='apartar_qa'&&Object.keys(b).length===4&&UUID.test(b.id||'')&&Array.isArray(b.salidas)&&b.salidas.length>=1&&b.salidas.length<=4&&b.salidas.every(x=>typeof x==='string'&&UUID.test(x))&&new Set(b.salidas).size===b.salidas.length&&Number.isInteger(b.cantidad)&&b.cantidad>=1&&b.cantidad<=6){path='/rest/v1/rpc/hila_manager_apartar_qa';body={p_id:b.id,p_salidas:b.salidas,p_cantidad:b.cantidad};}
   else if(b.accion==='liberar_apartado'&&Object.keys(b).length===2&&UUID.test(b.id||'')){path='/rest/v1/rpc/hila_manager_liberar_apartado_qa';body={p_id:b.id};}
   else if(b.accion==='publicar_plan'&&Object.keys(b).length===3&&UUID.test(b.id||'')&&Number.isInteger(b.revision)&&b.revision>=1){path='/rest/v1/rpc/hila_manager_publicar_plan_qa';body={p_id:b.id,p_revision:b.revision};}
+
+  else if(b.accion==='cancelacion_contexto'&&Object.keys(b).length===2&&UUID.test(b.reserva_id||'')){path='/rest/v1/rpc/hila_manager_cancelacion_contexto_qa';body={p_reserva_id:b.reserva_id};}
+  else if(b.accion==='cancelacion_descartar'&&Object.keys(b).length===2&&UUID.test(b.id||'')){path='/rest/v1/rpc/hila_manager_descartar_cancelacion_qa';body={p_id:b.id};}
+  else if(['cancelacion_cotizar','cancelacion_registrar'].includes(b.accion)){
+   const save=b.accion==='cancelacion_registrar',fields=['reserva_id','salidas','numeros','motivo','solucion','comision_centavos','fecha_aviso',...(save?['id','total_esperado_centavos','fecha_calculo']:[])];
+   if(Object.keys(b).length!==fields.length+1||!fields.every(k=>Object.hasOwn(b,k))||!UUID.test(b.reserva_id||'')||
+    !Array.isArray(b.salidas)||b.salidas.length<1||b.salidas.length>4||!b.salidas.every(x=>typeof x==='string'&&UUID.test(x))||new Set(b.salidas).size!==b.salidas.length||
+    !Array.isArray(b.numeros)||b.numeros.length<1||b.numeros.length>6||!b.numeros.every(x=>Number.isInteger(x)&&x>=1&&x<=6)||new Set(b.numeros).size!==b.numeros.length||
+    !['cliente','hila','clima','cambio_hila'].includes(b.motivo)||!['reembolso','saldo'].includes(b.solucion)||
+    !/^\d{4}-\d{2}-\d{2}$/.test(b.fecha_aviso)||!(b.comision_centavos===null||Number.isInteger(b.comision_centavos)&&b.comision_centavos>=0&&b.comision_centavos<=2147483647)||
+    (save&&(!UUID.test(b.id||'')||!Number.isInteger(b.total_esperado_centavos)||b.total_esperado_centavos<0||b.total_esperado_centavos>2147483647||!/^\d{4}-\d{2}-\d{2}$/.test(b.fecha_calculo))))return fail(400,'Revisa los datos de la solicitud.');
+   path='/rest/v1/rpc/hila_manager_'+(save?'registrar':'cotizar')+'_cancelacion_qa';body=Object.fromEntries(fields.map(k=>['p_'+k,b[k]]));
+  }
   else if(b.accion==='guardar_salida'){
    const fields=['accion','id','revision','salida_base_id','experiencia_id','fecha_salida','fecha_regreso','precio_centavos','capacidad','estado_plan'];
    const date=/^\d{4}-\d{2}-\d{2}$/;
@@ -50,7 +63,7 @@ export async function onRequest({request,env}){
   else if(b.accion==='logout'&&Object.keys(b).length===1){await send('/auth/v1/logout?scope=local',{},auth).catch(()=>{});return reply(200,{ok:true});}
   else return fail(400,'Solicitud inválida');
   const r=await send(path,body,auth);if(!r.ok)return fail(r.status===401?401:r.status===403?403:502,'No se pudo consultar HILA Manager.');
-  const d=await r.json();if(d?.ambiente!=='prueba')return fail(502,'Respuesta de prueba inválida.');if(d.ok!==true)return fail(['guardar_salida','publicar_plan','apartar_qa','liberar_apartado'].includes(b.accion)?409:404,typeof d.error==='string'?d.error:'Información de prueba no disponible.');
+  const d=await r.json();if(d?.ambiente!=='prueba')return fail(502,'Respuesta de prueba inválida.');if(d.ok!==true)return fail(['guardar_salida','publicar_plan','apartar_qa','liberar_apartado','cancelacion_cotizar','cancelacion_registrar','cancelacion_descartar'].includes(b.accion)?409:404,typeof d.error==='string'?d.error:'Información de prueba no disponible.');
   return reply(200,d);
  }catch{return fail(502,'No se pudo conectar con HILA Manager.');}
 }
