@@ -42,6 +42,7 @@ export async function onRequest({request,env}){
   else if(b.accion==='liberar_apartado'&&Object.keys(b).length===2&&UUID.test(b.id||'')){path='/rest/v1/rpc/hila_manager_liberar_apartado_qa';body={p_id:b.id};}
   else if(b.accion==='publicar_plan'&&Object.keys(b).length===3&&UUID.test(b.id||'')&&Number.isInteger(b.revision)&&b.revision>=1){path='/rest/v1/rpc/hila_manager_publicar_plan_qa';body={p_id:b.id,p_revision:b.revision};}
 
+  else if(b.accion==='reembolso_aplicar'&&Object.keys(b).length===2&&UUID.test(b.id||'')){path='/rest/v1/rpc/hila_manager_aplicar_reembolso_qa';body={p_id:b.id};}
   else if(b.accion==='cancelacion_contexto'&&Object.keys(b).length===2&&UUID.test(b.reserva_id||'')){path='/rest/v1/rpc/hila_manager_cancelacion_contexto_qa';body={p_reserva_id:b.reserva_id};}
   else if(b.accion==='cancelacion_descartar'&&Object.keys(b).length===2&&UUID.test(b.id||'')){path='/rest/v1/rpc/hila_manager_descartar_cancelacion_qa';body={p_id:b.id};}
   else if(['cancelacion_cotizar','cancelacion_registrar'].includes(b.accion)){
