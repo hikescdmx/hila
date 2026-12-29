@@ -30,17 +30,17 @@ async function copy(value,label){try{await navigator.clipboard.writeText(value);
 function action(text,secondary,fn){const b=node('button','btn'+(secondary?' secondary':''),text);b.type='button';b.addEventListener('click',fn);return b;}
 function anchor(text,href,secondary){const a=node('a','btn'+(secondary?' secondary':''),text);a.href=href;a.target='_blank';a.rel='noopener noreferrer';return a;}
 function render(){
- const n=participants.length,done=participants.filter(p=>p.estado==='completado').length,percent=Math.round(100*done/n);
+ const n=participants.filter(p=>p.estado!=='cancelado').length,done=participants.filter(p=>p.estado==='completado').length,percent=Math.round(100*done/Math.max(n,1));
  $('progress-text').textContent=done+' de '+n+' listos';$('percentage').textContent=percent+'%';$('fill').style.width=percent+'%';$('track').setAttribute('aria-valuenow',String(percent));
  $('all-ready').hidden=done!==n;$('hero-title').textContent=done===n?'¡Tu grupo está listo!':'Mi aventura';
- $('hero-description').textContent=done===n?'Todos los perfiles de prueba están completos. ¡Aventura en camino!':'Tu lugar ya está reservado. Invita a tus acompañantes para preparar juntos la salida.';
+ $('hero-description').textContent=participants.some(p=>p.estado==='cancelado')?'Tu reserva fue actualizada. Los lugares activos conservan sus experiencias.':done===n?'Todos los perfiles de prueba están completos. ¡Aventura en camino!':'Tu lugar ya está reservado. Invita a tus acompañantes para preparar juntos la salida.';
  const root=$('people');root.replaceChildren();
  for(const p of participants){
-  const complete=p.estado==='completado';if(complete)links.delete(p.numero);
-  const item=node('article','person'),head=node('div','head'),avatar=node('div','avatar',complete?'✓':String(p.numero)),who=node('div','who');
-  who.append(node('strong','',p.numero===1?'Participante 1 · Tu lugar':'Participante '+p.numero),node('small','',complete?'Registro completado':p.numero===1?'Completa tu registro o invita a alguien':'Invita a un acompañante'));
-  head.append(avatar,who,node('span','pill'+(complete?' done':''),complete?'Listo':'Pendiente'));item.append(head);
-  if(!complete){
+  const complete=p.estado==='completado',cancelled=p.estado==='cancelado';if(complete||cancelled)links.delete(p.numero);
+  const item=node('article','person'),head=node('div','head'),avatar=node('div','avatar',cancelled?'×':complete?'✓':String(p.numero)),who=node('div','who');
+  who.append(node('strong','',p.numero===1?'Participante 1 · Tu lugar':'Participante '+p.numero),node('small','',cancelled?'Lugar cancelado · No requiere registro':complete?'Registro completado':p.numero===1?'Completa tu registro o invita a alguien':'Invita a un acompañante'));
+  head.append(avatar,who,node('span','pill'+(complete?' done':''),cancelled?'Cancelado':complete?'Listo':'Pendiente'));item.append(head);
+  if(!complete&&!cancelled){
    const row=node('div','buttons'),href=links.get(p.numero);
    if(href){
     if(p.numero===1)row.append(anchor('Completar mi registro',href,false));
@@ -58,7 +58,7 @@ async function sync(force=false){
  if(!access||busy||issuing||(!force&&document.hidden))return;busy=true;
  try{
   const d=await request('estado'),ps=d.participantes;
-  if(!Array.isArray(ps)||ps.length<1||ps.length>6||ps.some((p,i)=>p.numero!==i+1||!['pendiente','completado'].includes(p.estado)))throw Error('Respuesta no validada.');
+  if(!Array.isArray(ps)||ps.length<1||ps.length>6||ps.some((p,i)=>p.numero!==i+1||!['pendiente','completado','cancelado'].includes(p.estado)))throw Error('Respuesta no validada.');
   const snapshot=JSON.stringify(ps);
   participants=ps;
   if(snapshot!==last){last=snapshot;render();}
