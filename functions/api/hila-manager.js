@@ -54,6 +54,12 @@ export async function onRequest({request,env}){
     (save&&(!UUID.test(b.id||'')||!(b.total_esperado_centavos===null||Number.isInteger(b.total_esperado_centavos)&&b.total_esperado_centavos>=0&&b.total_esperado_centavos<=2147483647)||!Number.isInteger(b.importe_previo_centavos)||b.importe_previo_centavos<0||b.importe_previo_centavos>2147483647||!/^\d{4}-\d{2}-\d{2}$/.test(b.fecha_calculo))))return fail(400,'Revisa los datos de la solicitud.');
    path='/rest/v1/rpc/hila_manager_'+(save?'registrar':'cotizar')+'_cancelacion_auto_qa';body=Object.fromEntries(fields.map(k=>['p_'+k,b[k]]));
   }
+  else if(['reembolso_iniciar','reembolso_consultar'].includes(b.accion)&&Object.keys(b).length===2&&UUID.test(b.id||'')){
+   const r=await fetch(SB+'/functions/v1/hila-reembolso-qa',{method:'POST',headers:auth,body:JSON.stringify({id:b.id,accion:b.accion==='reembolso_iniciar'?'iniciar':'consultar'}),redirect:'error',cache:'no-store',signal:AbortSignal.timeout(45000)});
+   const d=await r.json();if(d?.ambiente!=='prueba')return fail(502,'Respuesta de reembolso QA no disponible. Consulta el estado antes de intentar otra operación.');
+   if(!r.ok||d.ok!==true)return fail(r.status===401?401:r.status===403?403:409,typeof d.error==='string'?d.error:'No se pudo verificar el reembolso QA.');
+   return reply(200,d);
+  }
   else if(b.accion==='guardar_salida'){
    const fields=['accion','id','revision','salida_base_id','experiencia_id','fecha_salida','fecha_regreso','precio_centavos','capacidad','estado_plan'];
    const date=/^\d{4}-\d{2}-\d{2}$/;
