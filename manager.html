@@ -286,6 +286,48 @@
 @media(max-width:850px){#summary-view .ops-head{flex-direction:column;gap:12px}#summary-view .ops-head-actions{justify-content:flex-start}#summary-view .ops-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}#summary-view .ops-table-head{display:none}#summary-view .ops-row-main{grid-template-columns:repeat(2,minmax(0,1fr));gap:13px 15px;padding:16px}#summary-view .ops-row-main .ops-reservation-main,#summary-view .ops-row-actions{grid-column:1/-1}#summary-view .ops-row-main .ops-mobile-label{display:block;font-size:10px;color:var(--ops-muted);font-weight:750;margin-bottom:5px}#summary-view .ops-row-actions{display:flex;flex-wrap:wrap}#summary-view .ops-row-actions .btn{flex:1;min-width:130px;width:auto;font-size:12px}#summary-view .ops-money-main{font-size:20px}#summary-view .ops-list-head,#summary-view .ops-controls{padding-left:15px;padding-right:15px}#summary-view .ops-tabs{padding:0 10px}#summary-view .ops-participants{padding:14px 16px}}
 @media(max-width:480px){#summary-view .ops-head h1{font-size:29px}#summary-view .ops-head p{font-size:12px}#summary-view .ops-metrics{gap:8px}#summary-view .ops-kpi{padding:12px 11px;border-radius:12px}#summary-view .ops-kpi>strong{font-size:27px}#summary-view .ops-kpi-primary strong{font-size:23px}#summary-view .ops-kpi>span{font-size:11px}#summary-view .ops-kpi>small{font-size:10px}#summary-view .ops-registration{padding:14px}#summary-view .ops-registration-foot{gap:7px}#summary-view .ops-registration-foot small{width:100%;margin:0}#summary-view .ops-search-group{min-width:100%;max-width:100%}#summary-view .ops-order{flex:1;justify-content:space-between}#summary-view .ops-order select{flex:1}#summary-view .ops-list-head h2{font-size:20px}#summary-view .ops-people-grid{grid-template-columns:repeat(2,minmax(0,1fr))}#summary-view .ops-person{grid-template-columns:1fr;gap:6px}#summary-view .ops-person-face{width:29px;height:29px;font-size:11px}}
 @media(prefers-reduced-motion:reduce){#summary-view .ops-progress-track>div{transition:none}}
+
+/* Asistencia: exactitud por participante y salida, separada del importe. */
+.attendance-card{background:#fff;border:1px solid #dfe5ee;border-radius:16px;padding:18px 20px;margin:0 0 18px;min-width:0;color:#16283e}
+.attendance-card .att-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:0 0 14px}
+.attendance-card .att-head h3{font-size:17px!important;line-height:1.3;margin:0!important;letter-spacing:-.02em}
+.attendance-card .att-head p{font-size:12px;color:#5e6e82;margin:3px 0 0}
+.attendance-card .att-legend{font-size:11px;color:#50647a;display:flex;align-items:center;gap:5px}
+.attendance-card .att-legend::before{content:"";height:7px;width:7px;border-radius:50%;background:#398568;display:inline-block}
+.attendance-card .att-kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:14px}
+.attendance-card .att-kpi{border:1px solid #e2e8f0;border-radius:11px;padding:11px 13px;background:#f7f9fd;min-width:0}
+.attendance-card .att-kpi span{display:block;font-size:11px;font-weight:650;color:#5a6b80;margin-bottom:3px}
+.attendance-card .att-kpi strong{font-size:26px;line-height:1.16;letter-spacing:-.04em;font-variant-numeric:tabular-nums;color:#16304b}
+.attendance-card .att-kpi small{font-size:12px;font-weight:500;color:#62738a;margin-left:4px}
+.attendance-card .att-kpi.good{background:#eaf6ef;border-color:#d2e9dc}
+.attendance-card .att-kpi.good strong{color:#176846}
+.attendance-card .att-kpi.cancelled{background:#fff4f3;border-color:#f2dfdb}
+.attendance-card .att-kpi.cancelled strong{color:#983d31}
+.attendance-card .att-table-scroll{overflow-x:auto;border:1px solid #e3e8f0;border-radius:12px;scrollbar-width:thin}
+.attendance-card .att-table-scroll:focus-visible{outline:2px solid #275cdb;outline-offset:3px}
+.attendance-card table.att-table{width:100%;border-collapse:separate;border-spacing:0;table-layout:auto;font-size:13px;text-align:center}
+.attendance-card .att-table th,.attendance-card .att-table td{padding:12px 11px;border-bottom:1px solid #e7ebf1;vertical-align:middle;min-width:125px}
+.attendance-card .att-table thead th{background:#f3f6fb;color:#233b56;font-size:12px;font-weight:700;white-space:normal}
+.attendance-card .att-table thead th strong{display:block;font-size:13px;line-height:1.3}
+.attendance-card .att-table thead th small{display:block;color:#62758a;font-size:11px;font-weight:500;margin:4px 0 0;line-height:1.2}
+.attendance-card .att-table .att-trip-count{display:inline-block;background:#e1ebfa;color:#244e80;border-radius:5px;font-weight:700;padding:3px 7px;font-size:11px;margin-top:7px}
+.attendance-card .att-table th:first-child{position:sticky;left:0;z-index:1;text-align:left;min-width:154px;box-shadow:1px 0 0 #e7ebf1}
+.attendance-card .att-table tbody th{font-weight:600;background:#fff}
+.attendance-card .att-table tbody tr:last-child th,.attendance-card .att-table tbody tr:last-child td{border-bottom:0}
+.attendance-card .att-person{display:flex;align-items:center;gap:9px}
+.attendance-card .att-avatar{background:#e6edf8;color:#284a73;border-radius:50%;width:29px;height:29px;display:grid;place-items:center;font-weight:750;flex:none;font-size:12px}
+.attendance-card .att-person small{display:block;color:#617389;font-weight:450;font-size:10px;line-height:1.25;margin-top:2px}
+.attendance-card .att-person b{font-size:12px;display:block;white-space:nowrap}
+.attendance-card .att-cell{display:inline-flex;align-items:center;justify-content:center;gap:5px;font-size:11px;font-weight:700;line-height:1.35;padding:6px 8px;border-radius:7px;white-space:nowrap;min-width:80px}
+.attendance-card .att-cell.active{background:#e4f5ec;color:#146445}
+.attendance-card .att-cell.cancelled{background:#fdeae7;color:#a23d32}
+.attendance-card .att-cell.releasing,.attendance-card .att-cell.review{background:#fff1d5;color:#805900}
+.attendance-card .att-note{font-size:11px;color:#617389;margin:10px 0 0}
+.attendance-card .att-empty{font-size:13px;color:#5e6e82;margin:0}
+.attendance-host .att-loading{font-size:12px;color:#617389;margin:8px 0 16px}
+.attendance-host .att-retry{font-size:12px;margin-bottom:12px}
+@media(max-width:620px){.attendance-card{padding:12px;margin-bottom:14px}.attendance-card .att-kpis{gap:5px}.attendance-card .att-kpi{padding:9px 7px}.attendance-card .att-kpi span{font-size:10px;line-height:1.2}.attendance-card .att-kpi strong{font-size:22px}.attendance-card .att-kpi small{font-size:10px}.attendance-card .att-table th,.attendance-card .att-table td{padding:10px 7px;min-width:115px}.attendance-card .att-table th:first-child{min-width:132px}.attendance-card .att-avatar{width:24px;height:24px}.attendance-card .att-person{gap:5px}}
+
 </style></head><body>
 <section id="login" class="login"><div class="login-art"><span style="font-size:13px;letter-spacing:.16em;font-weight:bold">HILA MANAGER</span><h1>Tu operación,<br>en un solo lugar.</h1><p>Gestiona las aventuras que hacen posible salir a vivirlo.</p></div><div class="login-form"><div><img class="brand" src="hila-email-logo.png" alt="HILA"><h2>Acceso administrativo</h2><p class="muted">Inicia sesión con tu cuenta de operador autorizada.</p><span class="eyebrow">Entorno de prueba</span><label for="email">Correo</label><input id="email" type="email" autocomplete="username" maxlength="254"><label for="password">Contraseña</label><input id="password" type="password" autocomplete="current-password" maxlength="256"><button id="signin" class="btn">Iniciar sesión</button><p id="login-error" class="error" role="alert"></p><p class="notice">Datos ficticios. No utilices información de clientes reales.</p></div></div></section>
 <section id="dashboard" class="shell" hidden><aside class="side"><img class="brand" src="hila-email-logo.png" alt="HILA"><div><h2>HILA Manager</h2><small>Operación de prueba</small></div><nav class="nav-menu" aria-label="Módulos de administración"><button id="nav-summary" class="active" aria-current="page">Resumen y reservas</button><button id="nav-catalog">Experiencias</button></nav><button id="logout" class="btn">Cerrar sesión</button></aside><main class="main"><section id="summary-view" aria-labelledby="summary-title">
@@ -341,6 +383,60 @@ const summaryMatches=(r,mode)=>mode==='all'||mode==='active'&&summaryActive(r)||
 const summaryNormal=v=>String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 function setSummaryMode(mode){summaryMode=mode;draw();}
 function resetSummaryFilters(){summaryMode='all';$('summary-sort').value='recent';$('search').value='';clearReservationFilter();}
+
+function attendanceModel(d){
+ if(!d||d.ambiente!=='prueba'||!Array.isArray(d.salidas)||!d.salidas.length||!Array.isArray(d.participantes)||!d.participantes.length||!Array.isArray(d.casos))throw Error('Distribución de la reserva no disponible.');
+ const trips=d.salidas,people=d.participantes;
+ if(trips.some(t=>!t||typeof t.id!=='string'||typeof t.nombre!=='string')||new Set(trips.map(t=>t.id)).size!==trips.length||people.some(p=>!p||!Number.isInteger(p.numero))||new Set(people.map(p=>p.numero)).size!==people.length)throw Error('Distribución de la reserva no válida.');
+ const full=d.estado_reserva==='reembolsada';
+ const affected=(c,p,t)=>Array.isArray(c?.solicitud?.numeros)&&Array.isArray(c?.solicitud?.salidas)&&c.solicitud.numeros.includes(p.numero)&&c.solicitud.salidas.includes(t.id);
+ const applied=d.casos.filter(c=>c.reembolso?.estado==='confirmado'&&c.reembolso.aplicado_en);
+ const pending=d.casos.filter(c=>c.estado==='pendiente_revision'&&!c.reembolso?.aplicado_en);
+ const rows=people.map(p=>{
+  if(d.cancelacion_por_experiencia_qa===true&&!Array.isArray(p.salidas_canceladas))throw Error('No se pudo verificar qué salidas conserva el participante.');
+  const cells=trips.map(t=>{
+   if(full||p.estado==='cancelado'||p.salidas_canceladas?.includes(t.id)||(!Array.isArray(p.salidas_canceladas)&&applied.some(c=>affected(c,p,t))))return 'cancelled';
+   if(pending.some(c=>c.reembolso?.estado==='confirmado'&&affected(c,p,t)))return 'releasing';
+   if(pending.some(c=>affected(c,p,t)))return 'review';
+   return 'active';
+  });
+  return {numero:p.numero,estado:p.estado,cells,remaining:cells.filter(x=>x!=='cancelled').length};
+ });
+ const activePeople=rows.filter(p=>p.remaining>0).length,total=trips.length*people.length,active=rows.reduce((n,p)=>n+p.remaining,0);
+ return {trips,rows,people:people.length,activePeople,total,active,cancelled:total-active,byTrip:trips.map((t,i)=>rows.filter(p=>p.cells[i]!=='cancelled').length),pending:rows.some(p=>p.cells.some(c=>c==='review'||c==='releasing'))};
+}
+function attendanceCard(d){
+ const card=el('section','attendance-card'),head=el('div','att-head'),titles=el('div');
+ titles.append(el('h3','','Asistencia por experiencia'),el('p','','Quién conserva un lugar en cada salida.'));
+ head.append(titles,el('span','att-legend','Estado de la reserva'));card.append(head);
+ let data;try{data=attendanceModel(d);}catch(e){card.append(el('p','att-empty',e.message));return card;}
+ const kpis=el('div','att-kpis');
+ for(const [label,n,den,tone] of [['Participantes activos',data.activePeople,data.people,''],['Lugares activos',data.active,data.total,'good'],['Lugares cancelados',data.cancelled,null,'cancelled']]){
+  const kpi=el('div','att-kpi '+tone),number=el('strong','',n);if(den!==null)number.append(el('small','','/ '+den));kpi.append(el('span','',label),number);kpis.append(kpi);
+ }
+ card.append(kpis);
+ const wrap=el('div','att-table-scroll');wrap.tabIndex=0;wrap.setAttribute('role','region');wrap.setAttribute('aria-label','Tabla desplazable de participantes y experiencias');
+ const table=el('table','att-table');table.setAttribute('aria-label','Asistencia por experiencia');const thead=el('thead'),hrow=el('tr'),label=el('th','','Participante');label.scope='col';hrow.append(label);
+ data.trips.forEach((t,i)=>{const th=el('th');th.scope='col';th.append(el('strong','',t.nombre),el('small','',mxDate(t.fecha)),el('span','att-trip-count',data.byTrip[i]+' de '+data.people+' activos'));hrow.append(th);});
+ thead.append(hrow);table.append(thead);
+ const tbody=el('tbody'),states={active:['✓','Activo'],cancelled:['×','Cancelado'],releasing:['◷','Por liberar'],review:['◷','En revisión']};
+ data.rows.forEach(p=>{
+  const tr=el('tr'),th=el('th'),person=el('div','att-person'),info=el('div');th.scope='row';
+  info.append(el('b','','Participante '+p.numero),el('small','',p.remaining===0?'Sin lugares activos':p.estado==='completado'?'Registro completo':'Registro pendiente'));person.append(el('span','att-avatar',p.numero),info);th.append(person);tr.append(th);
+  p.cells.forEach(state=>{const td=el('td'),pill=el('span','att-cell '+state),icon=el('span','',states[state][0]);icon.setAttribute('aria-hidden','true');pill.append(icon,el('span','',states[state][1]));td.append(pill);tr.append(td);});tbody.append(tr);
+ });
+ table.append(tbody);wrap.append(table);card.append(wrap);
+ if(data.pending)card.append(el('p','att-note','Los lugares en revisión o por liberar siguen ocupados hasta aplicar la cancelación.'));
+ else if(data.cancelled>0)card.append(el('p','att-note','Los lugares cancelados ya no forman parte de la asistencia. Cada participante activo conserva sus demás salidas.'));
+ return card;
+}
+const attendanceRequests=new WeakMap();
+async function loadAttendance(host,id){
+ const g=generation,request=(attendanceRequests.get(host)||0)+1;attendanceRequests.set(host,request);host.replaceChildren(el('p','att-loading','Consultando asistencia…'));
+ try{const d=await api({accion:'cancelacion_contexto',reserva_id:id});if(g!==generation||!host.isConnected||attendanceRequests.get(host)!==request)return;host.replaceChildren(attendanceCard(d));}
+ catch(e){if(g!==generation||!host.isConnected||attendanceRequests.get(host)!==request)return;const retry=makeAction('Reintentar consulta de asistencia',()=>loadAttendance(host,id));retry.classList.add('att-retry');host.replaceChildren(el('p','att-loading',e.message||'No se pudo consultar la asistencia.'),retry);}
+}
+
 function draw(){
  const q=summaryNormal($('search').value.trim()),list=$('reservations');list.replaceChildren();
  const scoped=rows.filter(r=>(!reservationFilter||r.experiencias.some(x=>x.nombre===reservationFilter.nombre&&x.fecha===reservationFilter.fecha))&&(!q||summaryNormal(r.id).includes(q)||r.experiencias.some(x=>summaryNormal(x.nombre).includes(q))));
@@ -363,11 +459,11 @@ function draw(){
   const reg=el('div','ops-reg');reg.append(el('span','ops-mobile-label','Registros'));
   if(refunded){reg.append(el('span','ops-money-sub','No aplica'));}else{const numbers=el('div','ops-row-progress');numbers.append(el('span','',done+' / '+count),el('span','',percent+'%'));const track=el('div','ops-row-progress-track'),fill=el('div');fill.style.width=percent+'%';track.append(fill);reg.append(numbers,track,el('span','ops-money-sub',pending?pending+' pendiente(s)':'Registros completos'));}
   const actions=el('div','ops-row-actions'),cancel=makeAction(refunded?'Ver historial':'Gestionar cancelación',()=>openCancel(r.id,cancel));cancel.classList.add(refunded?'ops-history':'secondary');
-  if(!refunded){const detail=el('section','ops-participants');detail.id='ops-participantes-'+r.id;detail.hidden=!summaryExpanded.has(r.id);const toggle=makeAction(detail.hidden?'Ver participantes ↓':'Ocultar participantes ↑',()=>{detail.hidden=!detail.hidden;toggle.textContent=detail.hidden?'Ver participantes ↓':'Ocultar participantes ↑';toggle.setAttribute('aria-expanded',String(!detail.hidden));if(detail.hidden)summaryExpanded.delete(r.id);else summaryExpanded.add(r.id);},true);toggle.classList.add('primary');toggle.setAttribute('aria-expanded',String(!detail.hidden));toggle.setAttribute('aria-controls',detail.id);actions.append(toggle,cancel);
-   const detailHead=el('div','ops-participants-head');detailHead.append(el('h3','','Participantes de la reserva'),el('small','',done+' completos · '+pending+' pendientes · '+summaryPeople(r).filter(p=>p.estado==='cancelado').length+' cancelados · '+r.correos_enviados+' correos aceptados'));detail.append(detailHead);
+  if(!refunded){const detail=el('section','ops-participants');detail.id='ops-participantes-'+r.id;detail.hidden=!summaryExpanded.has(r.id);const attendance=el('div','attendance-host');const toggle=makeAction(detail.hidden?'Ver asistencia ↓':'Ocultar asistencia ↑',()=>{detail.hidden=!detail.hidden;toggle.textContent=detail.hidden?'Ver asistencia ↓':'Ocultar asistencia ↑';toggle.setAttribute('aria-expanded',String(!detail.hidden));if(detail.hidden)summaryExpanded.delete(r.id);else{summaryExpanded.add(r.id);loadAttendance(attendance,r.id);}},true);toggle.classList.add('primary');toggle.setAttribute('aria-expanded',String(!detail.hidden));toggle.setAttribute('aria-controls',detail.id);actions.append(toggle,cancel);
+   const detailHead=el('div','ops-participants-head');detailHead.append(el('h3','','Participantes de la reserva'),el('small','',done+' completos · '+pending+' pendientes · '+summaryPeople(r).filter(p=>p.estado==='cancelado').length+' cancelados · '+r.correos_enviados+' correos aceptados'));detail.append(attendance,detailHead);
    const people=el('div','ops-people-grid');summaryPeople(r).forEach(p=>{const complete=p.estado==='completado',cancelled=p.estado==='cancelado',person=el('div','ops-person '+(cancelled?'cancelled':complete?'complete':'pending')),face=el('div','ops-person-face',String(p.numero)),personInfo=el('div');personInfo.append(el('strong','','Participante '+p.numero),el('span','ops-person-label',cancelled?'Lugar cancelado':complete?'Registro completo':'Registro pendiente'));if(Array.isArray(p.experiencias_canceladas)&&p.experiencias_canceladas.length)personInfo.append(el('span','ops-person-label','Canceladas: '+p.experiencias_canceladas.join(' · ')));person.append(face,personInfo);
     if(complete){const btn=makeAction('Ver ficha y exportar',()=>open(p.id,btn));person.append(btn);}else person.append(el('span','ops-person-status',cancelled?'Sin acceso al registro':'Aún sin ficha disponible'));people.append(person);});detail.append(people,el('p','ops-res-id-full','ID: '+r.id));
-   line.append(main,state,finance,reg,actions);card.append(line,detail);
+   line.append(main,state,finance,reg,actions);card.append(line,detail);if(!detail.hidden)queueMicrotask(()=>{if(attendance.isConnected)loadAttendance(attendance,r.id);});
   }else{actions.append(cancel);line.append(main,state,finance,reg,actions);card.append(line);}
   list.append(card);
  }
@@ -608,7 +704,7 @@ function renderCancel(id,d,seq){
  const refunded=d.estado_reserva==='reembolsada',pending=d.casos.find(x=>x.estado==='pendiente_revision'&&!x.reembolso?.aplicado_en),active=pending||d.casos.find(x=>x.reembolso?.aplicado_en);
  const top=el('div','cancel-top'),info=el('div'),payment=el('div','top-payment');
  info.append(el('p','','Reserva #'+id.slice(0,8)),el('h3','',d.salidas.map(x=>x.nombre).join(' + ')),el('p','',d.participantes.filter(p=>p.estado!=='cancelado').length+' participante(s) activo(s) · '+d.salidas.length+' experiencia(s)'+(refunded?' · Reembolsada':d.participantes.some(p=>p.estado==='cancelado'||p.salidas_canceladas?.length)?' · Cancelación parcial':'')));
- payment.append(el('small','','Pago original HILA · MXN'),el('strong','',mxMoney(d.total_centavos)));top.append(info,payment);root.append(top);
+ payment.append(el('small','','Pago original HILA · MXN'),el('strong','',mxMoney(d.total_centavos)));top.append(info,payment);root.append(top,attendanceCard(d));
  const progress=el('div','cancel-progress');progress.setAttribute('aria-label','Etapas de cancelación');root.append(progress);
  function stage(n,complete=false){progress.replaceChildren();['Selección','Revisión','Resolución'].forEach((name,i)=>{const done=complete||i<n,step=el('div',done?'is-done':i===n?'is-current':'');step.append(el('span','progress-dot',done?'✓':String(i+1)),el('span','',name));if(!done&&i===n)step.setAttribute('aria-current','step');progress.append(step);});}
  stage(refunded||active?.reembolso?2:pending?1:0,!!active?.reembolso?.aplicado_en);
