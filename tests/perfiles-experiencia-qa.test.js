@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const html=fs.readFileSync(path.join(__dirname,'../manager.html'),'utf8');
-const model=html.slice(html.indexOf('function attendanceModel(d){'),html.indexOf('function attendanceCard(d){'));
+const model=html.slice(html.indexOf('function attendanceModel(d){'),html.indexOf('function attendanceCard('));
 const code=html.slice(html.indexOf('function summaryTripRoster(r){'),html.indexOf('function renderTripProfiles('));
 const {summaryTripRoster:roster,exactTripRoster:exact}=vm.runInNewContext(model+code+';({summaryTripRoster,exactTripRoster})');
 const p=(numero,estado='pendiente',experiencias_canceladas=[])=>({id:'person-'+numero,numero,estado,experiencias_canceladas});
