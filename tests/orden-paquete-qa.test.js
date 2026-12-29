@@ -1,0 +1,16 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+const html=fs.readFileSync(path.join(__dirname,'../manager.html'),'utf8');
+const f=html.slice(html.indexOf('function packageTripCount('),html.indexOf('function packageCopy('));
+const count=vm.runInNewContext(f+';packageTripCount');
+const r={cantidad:5,estado:'pagada'};
+assert.equal(count(r,{lugares_activos:5},0,[]),5);
+assert.equal(count(r,{lugares_activos:0},0,[]),0);
+assert.equal(count(r,{lugares_activos:3},0,[]),3);
+assert.equal(count({...r,estado:'reembolsada'},{lugares_activos:5},0,[]),0);
+assert.equal(count(r,{lugares_activos:6},0,[]),null);
+assert.equal(count(r,{},0,[[1,2]]),2);
+assert.equal(count(r,{},0,[null]),null);
+assert.ok(html.includes('summaryNormal(r.orden_id).includes(q)'));
+assert.ok(html.includes('summaryNormal(r.nombre_organizador).includes(q)'));
+assert.ok(html.includes('r.nombre_organizador||\'Por registrar\''));
+console.log('PASS: 10 comprobaciones del resumen por orden, búsqueda y número de asistentes');
