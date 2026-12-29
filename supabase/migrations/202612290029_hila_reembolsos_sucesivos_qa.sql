@@ -404,7 +404,7 @@ begin
 end $$;
 
 -- Prueba transaccional sobre una reserva parcial real de QA: se revierte por completo.
-do $
+do $$
 declare r public.reservas; h jsonb; q jsonb; v jsonb; u uuid; sid uuid; salida uuid; numero integer; importe integer; fecha date; orden text; ref text; cantidad integer; pasos integer:=0; original_estado text;
 begin
  select a.* into r from public.reservas a where a.es_prueba and a.estado='pagada'
@@ -456,7 +456,7 @@ begin
  then raise exception 'Regresión no revertida'; end if;
  if has_function_privilege('anon','public.hila_manager_reembolso_preparar_qa(uuid,text)','EXECUTE') or has_function_privilege('authenticated','public.hila_sucesivo_base_qa(uuid)','EXECUTE') or has_function_privilege('authenticated','public.hila_reembolso_resultado_fin_qa(uuid,text,integer,text,text,integer)','EXECUTE') then raise exception 'Permisos QA inesperados'; end if;
  perform public.hila_checkout_qa_bloquear();
-end $;
+end $$;
 
 commit;
 select 'Reembolsos sucesivos QA: controles instalados. Sin dinero real.' as resultado,(select count(*) from public.salidas where venta_habilitada) as ventas_habilitadas;
