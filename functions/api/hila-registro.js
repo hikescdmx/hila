@@ -46,7 +46,7 @@ export async function onRequest({request,env}){
     const base={ok:true,ambiente:'prueba',datos_ficticios:true};
     if(a==='participantes'){
       const ps=r.participantes;
-      if(!Array.isArray(ps)||ps.length<1||ps.length>6||ps.some((p,i)=>p.numero!==i+1||!['pendiente','completado'].includes(p.estado)))return fail(502,'Participantes no validados');
+      if(!Array.isArray(ps)||ps.length<1||ps.length>6||ps.some((p,i)=>p.numero!==i+1||!['pendiente','completado','cancelado'].includes(p.estado)))return fail(502,'Participantes no validados');
       return reply(200,{...base,participantes:ps.map(p=>({numero:p.numero,estado:p.estado}))});
     }
     if(!Number.isInteger(r.numero)||r.numero<1||r.numero>6)return fail(502,'Participante no validado');
