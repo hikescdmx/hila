@@ -49,9 +49,9 @@ Deno.serve(async req=>{
       const rs=await query('reservas',{select:'id,es_prueba,estado,cantidad,total_centavos',id:'eq.'+id,limit:2});
       const r=Array.isArray(rs)&&rs.length===1?rs[0]:null;
       if(r?.id!==id||r.es_prueba!==true||r.estado!=='pagada'||r.cantidad!==count||r.total_centavos!==snap.cotizacion.total_centavos)return null;
-      const ps=await query('participantes',{select:'id,reserva_id,numero,estado',reserva_id:'eq.'+id,order:'numero.asc',limit:7});
-      if(!Array.isArray(ps)||ps.length!==count||ps.some((p,i)=>!uuid.test(p.id||'')||p.reserva_id!==id||p.numero!==i+1||!['pendiente','completado'].includes(p.estado)))return null;
-      return ps;
+      const ps=await query('participantes',{select:'id,reserva_id,numero,estado,cancelado_qa',reserva_id:'eq.'+id,order:'numero.asc',limit:7});
+      if(!Array.isArray(ps)||ps.length!==count||ps.some((p,i)=>!uuid.test(p.id||'')||p.reserva_id!==id||p.numero!==i+1||!['pendiente','completado'].includes(p.estado)||typeof p.cancelado_qa!=='boolean'))return null;
+      return ps.map(p=>({...p,estado:p.cancelado_qa?'cancelado':p.estado}));
     }
     if(operator){
       const ps=await participants(input.intento_id);if(!ps)return fail(409,'Reserva de prueba no elegible');
