@@ -21,7 +21,7 @@ class Node {
  setAttribute(k,v){this.attrs[k]=v;}
  get content(){return this.text+this.children.map(c=>c.content).join('');}
 }
-const draw=vm.runInNewContext(source+cardSource+';attendanceCard',{el:(...x)=>new Node(...x),mxDate:x=>x});
+const draw=vm.runInNewContext(source+cardSource+';attendanceCard',{el:(...x)=>new Node(...x),mxDate:x=>x,userIcon:()=>new Node('svg','hila-user-icon')});
 const tree=draw({...base,participantes:[person(1,'pendiente',['a']),person(2)],casos:[c('confirmado','fecha')]});
 const flatten=n=>[n,...n.children.flatMap(flatten)];
 const nodes=flatten(tree),cells=nodes.filter(n=>n.cls.startsWith('att-cell '));
