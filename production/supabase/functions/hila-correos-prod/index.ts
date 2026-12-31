@@ -101,10 +101,12 @@ Deno.serve(async req=>{
    return id?reply(200,{ok:true,ambiente:'produccion',prueba_aceptada:true,cobro_real:false,datos_reales:false}):fail(502,'Resend no confirmó la prueba. Revisa el panel antes de repetir.');
   }
   if(input.accion!=='despachar'||count!==1)return fail(400,'Acción inválida.');
-  if(!ready||!keyOK)return fail(503,'Despacho deshabilitado.');
+  if(!ready)return reply(200,{ok:true,ambiente:'produccion',aceptados_ahora:0,deshabilitado:true});
+  if(!keyOK)return fail(503,'Clave de Resend no configurada.');
   const event=await rpc('hila_reclamar_correo_prod',{});
   if(event?.sin_pendientes===true)return reply(200,{ok:true,ambiente:'produccion',aceptados_ahora:0,sin_pendientes:true});
   if(event?.limite===true)return reply(200,{ok:true,ambiente:'produccion',aceptados_ahora:0,limite:true});
+  if(event?.deshabilitado===true)return reply(200,{ok:true,ambiente:'produccion',aceptados_ahora:0,deshabilitado:true});
   if(event?.ok!==true)return fail(409,'Despacho bloqueado o evento en revisión.');
   let provider=null;
   if(validEvent(event)){
