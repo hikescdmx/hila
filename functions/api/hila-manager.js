@@ -38,6 +38,20 @@ export async function onRequest({request,env}){
   const bearer=request.headers.get('Authorization')||'';
   if(!/^Bearer [A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(bearer)||bearer.length>8199)return fail(401,'Inicia sesión nuevamente.');
   const auth={...base,Authorization:bearer};
+  if(b.accion==='diagnostico_mp'&&Object.keys(b).length===1){
+   // Authenticate the operator before using the private server-to-server key.
+   const p=await send('/rest/v1/rpc/hila_manager_experiencias',{},auth);
+   if(!p.ok)return fail(p.status===401?401:p.status===403?403:502,'No se pudo autorizar el diagnóstico.');
+   const verified=await p.json();
+   if(verified?.ok!==true||verified.ambiente!=='produccion')return fail(403,'Acceso no autorizado.');
+   const shared=env.HILA_PROD_EDGE_KEY||'';
+   if(shared.length<40)return fail(503,'Falta configurar HILA_PROD_EDGE_KEY en Cloudflare.');
+   const edge=await fetch(SB+'/functions/v1/hila-pagos-prod',{method:'POST',headers:{...base,'x-hila-internal-key':shared},body:JSON.stringify({accion:'diagnostico'}),redirect:'error',cache:'no-store',signal:AbortSignal.timeout(22000)});
+   if(!edge.ok)return fail(502,'No se validó la conexión con Mercado Pago (función HTTP '+edge.status+'). Revisa las credenciales y la configuración de Supabase.');
+   const d=await edge.json();
+   if(d?.ok!==true||d.ambiente!=='produccion'||d.mercado_pago_conectado!==true||d.cuenta_mexico!==true||d.orden_creada!==false||d.cobro_real!==false||typeof d.creacion_ordenes_habilitada!=='boolean')return fail(502,'Respuesta de diagnóstico inválida.');
+   return reply(200,{ok:true,ambiente:'produccion',mercado_pago_conectado:true,cuenta_mexico:true,creacion_ordenes_habilitada:d.creacion_ordenes_habilitada,orden_creada:false,cobro_real:false});
+  }
   let path,body;
   if(b.accion==='panel'&&Object.keys(b).length===1){path='/rest/v1/rpc/hila_manager_panel';body={};}
   else if(b.accion==='experiencias'&&Object.keys(b).length===1){path='/rest/v1/rpc/hila_manager_experiencias';body={};}
