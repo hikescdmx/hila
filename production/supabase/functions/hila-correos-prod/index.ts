@@ -59,7 +59,10 @@ Deno.serve(async req=>{
  if(req.method!=='POST')return fail(405,'Método no permitido.');
  const shared=Deno.env.get('HILA_PROD_EDGE_KEY')||'',provided=req.headers.get('x-hila-internal-key')||'';
  if(Deno.env.get('SUPABASE_URL')!==PROJECT||shared.length<40)return fail(503,'Configuración pendiente.');
- if(provided.length>256||!await same(shared,provided))return fail(403,'Acceso no autorizado.');
+ const cronKey=Deno.env.get('HILA_PROD_CORREOS_CRON_KEY')||'',cronProvided=req.headers.get('x-hila-correos-cron-key')||'';
+ const manual=provided.length>0&&provided.length<=256&&await same(shared,provided);
+ const scheduled=cronKey.length>=40&&cronKey!==shared&&cronProvided.length>0&&cronProvided.length<=256&&await same(cronKey,cronProvided);
+ if(!manual&&!scheduled)return fail(403,'Acceso no autorizado.');
  let input;
  try{
   if(!req.headers.get('Content-Type')?.toLowerCase().startsWith('application/json'))return fail(415,'Solicitud inválida.');
@@ -80,6 +83,8 @@ Deno.serve(async req=>{
  };
  try{
   const count=Object.keys(input).length;
+  if(input.accion==='diagnostico_cron'){if(count!==1||!scheduled)return fail(403,'Acceso no autorizado.');return reply(200,{ok:true,ambiente:'produccion',cron_autorizado:true,envio_real:false});}
+  if(input.accion==='despachar'?!scheduled:!manual)return fail(403,'Acceso no autorizado.');
   if(input.accion==='diagnostico'&&count===1){
    const d=await rpc('hila_diagnostico_correos_prod',{});
    if(d?.ok!==true||d.ambiente!=='produccion')return fail(502,'Cola no disponible.');
