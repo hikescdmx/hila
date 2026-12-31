@@ -5,7 +5,7 @@ let token=location.hash.slice(1);if(location.hash)history.replaceState(null,"",l
 const valid=t=>/^[a-f0-9]{64}$/.test(t);
 const links=new Map();let timer,busy=false,closed=false;
 async function api(accion,extra={}){
- const r=await fetch("/api/hila-mi-aventura",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({accion,token,...extra}),cache:"no-store",credentials:"omit",signal:AbortSignal.timeout(22000)});
+ const r=await fetch("/api/hila-mi-aventura",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({accion,token,...extra}),cache:"no-store",credentials:"same-origin",signal:AbortSignal.timeout(22000)});
  const d=await r.json();if(!r.ok||d.ok!==true)throw Error(d.error||"No se pudo completar la solicitud.");return d;
 }
 function msg(t){$("feedback").textContent=t;}

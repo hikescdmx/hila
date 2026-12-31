@@ -7,7 +7,7 @@ let version="",step=1,busy=false;
 const sections=[...document.querySelectorAll("[data-section]")];
 const status=t=>{$("status").textContent=t;};
 async function api(accion,extra={}){
- const r=await fetch("/api/hila-registro",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({accion,token,...extra}),cache:"no-store",credentials:"omit",signal:AbortSignal.timeout(22000)});
+ const r=await fetch("/api/hila-registro",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({accion,token,...extra}),cache:"no-store",credentials:"same-origin",signal:AbortSignal.timeout(22000)});
  const d=await r.json();if(!r.ok||d.ok!==true)throw Error(d.error||"No se pudo completar la solicitud.");return d;
 }
 function show(n){step=n;sections.forEach((s,i)=>s.hidden=i!==n-1);for(let i=1;i<=4;i++)$("s"+i).classList.toggle("on",i<=n);$("kicker").textContent="Paso "+n+" de 4";$("back").hidden=n===1;$("next").hidden=n===4;$("complete").hidden=n!==4;status("");if(n===4)review();sections[n-1].querySelector("h1").focus();window.scrollTo(0,0);}

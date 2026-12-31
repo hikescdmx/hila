@@ -12,7 +12,7 @@ qty=Number.isInteger(qty)&&qty>=1&&qty<=6?qty:1;
 const make=(tag,value,cls)=>{const x=document.createElement(tag);if(value)x.textContent=value;if(cls)x.className=cls;return x;};
 const err=(id,t)=>{$(id).textContent=t||"";};
 async function api(path,b){
- const r=await fetch(path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b),cache:"no-store",credentials:"omit",signal:AbortSignal.timeout(65000)});
+ const r=await fetch(path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b),cache:"no-store",credentials:"same-origin",signal:AbortSignal.timeout(65000)});
  const d=await r.json();if(!r.ok||d.ok!==true){const e=Error(d.error||"No se pudo verificar la solicitud.");e.status=r.status;throw e;}return d;
 }
 const catalog=b=>api("/api/hila-catalogo-dinamico",b), checkout=b=>api("/api/hila-checkout",b);
