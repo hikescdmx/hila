@@ -21,12 +21,13 @@ alter table public.hila_checkout_intentos
 create function public.hila_liberar_checkout_prod(
  p_intento_id uuid,p_orden_id text,p_referencia text,p_monto_centavos integer,p_estado_terminal text
 ) returns jsonb language plpgsql security definer set search_path='' as $fn$
-declare i public.hila_checkout_intentos%rowtype; r public.reservas%rowtype;
+declare i public.hila_checkout_intentos%rowtype; r public.reservas%rowtype; estado_final text;
 begin
  if p_estado_terminal is null or p_estado_terminal not in ('canceled','expired') or p_orden_id is null
  or p_orden_id !~ '^ORD[A-Z0-9]{1,64}$' or p_orden_id like 'ORDTST%' then
   return jsonb_build_object('ok',false,'error','Estado terminal no comprobable.');
  end if;
+ estado_final := case when p_estado_terminal='expired' then 'expirada' else 'cancelada' end;
  select * into i from public.hila_checkout_intentos where id=p_intento_id for update;
  if not found then return jsonb_build_object('ok',false,'error','Intento inexistente.'); end if;
  select * into strict r from public.reservas where id=i.reserva_id for update;
@@ -37,14 +38,13 @@ begin
   return jsonb_build_object('ok',false,'error','Existe actividad de pago o registro; no liberar.');
  end if;
  if i.estado='liberado' then
-  if i.estado_terminal_mp is distinct from p_estado_terminal or r.estado is distinct from
-   case p_estado_terminal when 'expired' then 'expirada' else 'cancelada' end
+  if i.estado_terminal_mp is distinct from p_estado_terminal or r.estado is distinct from estado_final
   then return jsonb_build_object('ok',false,'error','Estado terminal contradictorio.'); end if;
   return jsonb_build_object('ok',true,'reintento',true,'lugares_liberados',0);
  end if;
  if i.estado<>'orden_creada' or r.estado<>'pendiente' then return jsonb_build_object('ok',false,'error','Estado no liberable.'); end if;
  perform 1 from public.salidas where id=any(i.salidas) order by id for update;
- update public.reservas set estado=case p_estado_terminal when 'expired' then 'expirada' else 'cancelada' end where id=r.id;
+ update public.reservas set estado=estado_final where id=r.id;
  update public.hila_checkout_intentos set estado='liberado',estado_terminal_mp=p_estado_terminal,liberado_en=clock_timestamp(),actualizado_en=clock_timestamp() where id=i.id;
  return jsonb_build_object('ok',true,'reintento',false,'lugares_liberados',r.cantidad*cardinality(i.salidas));
 end $fn$;
