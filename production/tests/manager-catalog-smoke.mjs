@@ -1,0 +1,20 @@
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+const load=async p=>import('data:text/javascript;base64,'+Buffer.from(await readFile(p)).toString('base64'));
+const manager=await load(new URL('../../functions/api/hila-manager.js',import.meta.url)),catalog=await load(new URL('../../functions/api/hila-catalogo-dinamico.js',import.meta.url));
+const env={HILA_PROD_SITE_ORIGIN:'https://hilasav.mx',HILA_PROD_SUPABASE_URL:'https://abcdefghijklmnopqrst.supabase.co',HILA_PROD_SUPABASE_PUBLISHABLE_KEY:'sb_publishable_mock'};
+const req=(body,origin='https://hilasav.mx',bearer='')=>new Request('https://hilasav.mx/api/x',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json',...(bearer?{Authorization:'Bearer '+bearer}:{})},body:JSON.stringify(body)});
+let calls=[];globalThis.fetch=async (url,opts)=>{calls.push(url);if(url.includes('/auth/v1/token'))return Response.json({access_token:'abc.def.ghi'});return Response.json({ok:true,ambiente:'produccion',pago_habilitado:false,reservas:[],metricas:{},salidas:[]});};
+assert.equal((await manager.onRequest({request:req({accion:'panel'}),env:{}})).status,503);
+assert.equal((await manager.onRequest({request:req({accion:'panel'},'https://otra.example'),env})).status,403);
+assert.equal((await manager.onRequest({request:req({accion:'panel'}),env})).status,401);
+assert.equal(calls.length,0);
+let response=await manager.onRequest({request:req({accion:'login',email:'operador@example.com',password:'ficticio123'}),env});assert.equal(response.status,200);assert.equal((await response.json()).token,'abc.def.ghi');assert.ok(calls[1].endsWith('/hila_manager_panel'));
+response=await manager.onRequest({request:req({accion:'reembolso_aplicar'},'https://hilasav.mx','abc.def.ghi'),env});assert.equal(response.status,409);
+assert.equal((await catalog.onRequest({request:req({accion:'catalogo'}),env})).status,200);
+assert.ok(calls.at(-1).endsWith('/hila_catalogo_dinamico'));
+assert.equal((await catalog.onRequest({request:req({accion:'catalogo'}),env:{...env,HILA_PROD_SUPABASE_URL:'https://unzkrabfiwbwovsjsbyj.supabase.co'}})).status,503);
+globalThis.fetch=async()=>Response.json({ok:true,ambiente:'prueba',pago_habilitado:false});
+assert.equal((await catalog.onRequest({request:req({accion:'catalogo'}),env})).status,502);
+console.log('9 verificaciones de API correctas; peticiones simuladas, sin conexión real.');
+
