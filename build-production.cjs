@@ -26,6 +26,8 @@ for(const file of pages){
   fs.writeFileSync(path.join(out,file),html);
 }
 for(const file of scripts) fs.copyFileSync(path.join(root,file),path.join(out,file));
+// Private registration pages; the database independently gates every operation.
+for(const file of ['registro.html','mi-aventura.html','hila-registro-prod.js','hila-mi-aventura-prod.js']) fs.copyFileSync(path.join(root,'production','web',file),path.join(out,file));
 function copyMedia(dir,recursive){
   if(!fs.existsSync(path.join(root,dir)))return;
   for(const e of fs.readdirSync(path.join(root,dir),{withFileTypes:true})){
