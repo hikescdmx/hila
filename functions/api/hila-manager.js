@@ -52,6 +52,19 @@ export async function onRequest({request,env}){
    if(d?.ok!==true||d.ambiente!=='produccion'||d.mercado_pago_conectado!==true||d.cuenta_mexico!==true||d.orden_creada!==false||d.cobro_real!==false||typeof d.creacion_ordenes_habilitada!=='boolean')return fail(502,'Respuesta de diagnóstico inválida.');
    return reply(200,{ok:true,ambiente:'produccion',mercado_pago_conectado:true,cuenta_mexico:true,creacion_ordenes_habilitada:d.creacion_ordenes_habilitada,orden_creada:false,cobro_real:false});
   }
+  if(['diagnostico_correos','prueba_correo'].includes(b.accion)&&Object.keys(b).length===1){
+   const p=await send('/rest/v1/rpc/hila_manager_experiencias',{},auth);
+   if(!p.ok)return fail(p.status===401?401:p.status===403?403:502,'No se pudo autorizar la operación.');
+   const v=await p.json();if(v?.ok!==true||v.ambiente!=='produccion')return fail(403,'Acceso no autorizado.');
+   const shared=env.HILA_PROD_EDGE_KEY||'';if(shared.length<40)return fail(503,'Configuración privada pendiente.');
+   const prueba=b.accion==='prueba_correo';
+   const edge=await fetch(SB+'/functions/v1/hila-correos-prod',{method:'POST',headers:{...base,'x-hila-internal-key':shared},body:JSON.stringify(prueba?{accion:'prueba',confirmacion:'ENVIAR_PRUEBA'}:{accion:'diagnostico'}),redirect:'error',cache:'no-store',signal:AbortSignal.timeout(25000)});
+   if(!edge.ok)return fail(502,prueba?'Resend no confirmó la prueba. Revisa la función, sus secretos y el panel de Resend antes de repetir.':'No se pudo verificar la función de correos. Revisa su despliegue y secretos.');
+   const d=await edge.json();if(d?.ok!==true||d.ambiente!=='produccion')return fail(502,'Respuesta inválida.');
+   if(prueba){if(d.prueba_aceptada!==true||d.cobro_real!==false||d.datos_reales!==false)return fail(502,'Respuesta de prueba inválida.');return reply(200,{ok:true,prueba_aceptada:true});}
+   if(!['clave_configurada','destinatario_prueba_configurado','despacho_habilitado'].every(k=>typeof d[k]==='boolean')||!['pendientes','aceptados','revision'].every(k=>Number.isSafeInteger(d[k])&&d[k]>=0))return fail(502,'Respuesta inválida.');
+   return reply(200,{ok:true,clave_configurada:d.clave_configurada,destinatario_prueba_configurado:d.destinatario_prueba_configurado,despacho_habilitado:d.despacho_habilitado,pendientes:d.pendientes,aceptados:d.aceptados,revision:d.revision});
+  }
   let path,body;
   if(b.accion==='panel'&&Object.keys(b).length===1){path='/rest/v1/rpc/hila_manager_panel';body={};}
   else if(b.accion==='asistencia'&&Object.keys(b).length===2&&UUID.test(b.reserva_id||'')){path='/rest/v1/rpc/hila_manager_asistencia_prod';body={p_reserva_id:b.reserva_id};}
