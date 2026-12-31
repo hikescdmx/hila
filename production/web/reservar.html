@@ -1,0 +1,188 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><title>Reserva tu experiencia · HILA</title><link rel="icon" href="/hila-logo-sin-slogan-color.svg"><style>
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:#FFFFFF;font-family:Figtree,sans-serif;color:#222222}
+a{color:#222222}
+.wrap{max-width:1240px;margin:0 auto;padding:0 24px}
+header{border-bottom:1px solid #EBEBEB}
+header .wrap{display:flex;align-items:center;justify-content:space-between;gap:16px;padding-top:12px;padding-bottom:12px}
+.stage{position:relative;padding:48px 0 80px}
+.photo{position:relative;width:100%;height:760px;border-radius:28px;overflow:hidden}
+.photo{display:grid;gap:6px;background:#FFFFFF;grid-template-columns:1fr;grid-auto-rows:1fr}
+.photo.n2{grid-template-rows:1fr 1fr}
+.photo.n3{grid-template-columns:1fr 1fr;grid-template-rows:1.25fr 1fr}.photo.n3 .ph:nth-child(2){grid-column:1/3}
+.photo.n4{grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr}
+.ph{position:relative;overflow:hidden;min-height:0;animation:phin .5s ease}
+.ph img{width:100%;height:100%;object-fit:cover;display:block}
+.ph .lab{position:absolute;right:14px;bottom:14px;background:rgba(255,255,255,.94);border-radius:999px;padding:8px 14px;font-size:14px;font-weight:700;line-height:1.2;max-width:calc(100% - 28px)}
+.ph .lab span{font-weight:500;color:#6A6A6A}
+.plan-tag{position:absolute;top:16px;right:16px;z-index:2;background:#153F2C;color:#FFFFFF;border-radius:999px;padding:8px 14px;font-size:14px;font-weight:700}
+.photo-wrap{position:sticky;top:24px;margin-left:auto;width:62%}
+@keyframes phin{from{opacity:0;transform:scale(1.03)}to{opacity:1;transform:none}}
+.f.bad{box-shadow:none}
+.fe{display:block;font-size:13px;font-weight:500;color:#B3261E;margin-top:4px}
+.fe:before,.err:before{content:"";display:inline-block;width:14px;height:14px;margin-right:6px;vertical-align:-2px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23B3261E' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v6M12 16.5v.5'/%3E%3C/svg%3E") no-repeat center/contain}
+.fe.out{margin:8px 0 0 2px}
+.chips.bad .chip{border-color:#DDDDDD}
+.check.bad input{border-color:#8A8A8A}
+.check a{font-weight:600}
+.check small{display:block;color:#6A6A6A;font-size:13px;margin-top:2px}
+.opt{font-size:13px;color:#6A6A6A;font-weight:500}
+.card{position:absolute;left:24px;top:48px;width:520px;background:#FFFFFF;border-radius:28px;box-shadow:0 10px 40px rgba(0,0,0,.14);padding:36px 34px}
+.steps{display:flex;gap:6px}.steps span{flex:1;height:4px;border-radius:4px;background:#EBEBEB}.steps span.on{background:#2E7D4F}
+.kicker{font-size:14px;font-weight:600;color:#2E7D4F;margin-top:18px}
+h1{font-weight:700;font-size:30px;line-height:1.15;margin:6px 0 0;letter-spacing:-.3px}
+.lead{font-size:16px;line-height:1.5;color:#6A6A6A;margin:10px 0 0}
+.group{margin-top:18px;border:1px solid #B0B0B0;border-radius:12px;overflow:hidden}
+.row{display:grid;grid-template-columns:1fr 1fr}
+.f{display:flex;flex-direction:column;gap:2px;padding:11px 16px;font-size:12px;font-weight:700;border-top:1px solid #B0B0B0}
+.group > .f:first-child,.group > .row:first-child .f{border-top:0}
+.row .f + .f{border-left:1px solid #B0B0B0}
+.f input,.f select,.f textarea{font:inherit;font-size:16px;font-weight:400;border:0;padding:4px 0;background:transparent;color:#222222;width:100%}
+.f textarea{resize:vertical;min-height:44px}
+.f input:focus,.f select:focus,.f textarea:focus{outline:none}
+.f:focus-within{box-shadow:inset 0 0 0 2px #222222;border-radius:12px;position:relative;z-index:1}
+.q{font-weight:700;font-size:17px;margin-top:22px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.chip{font:inherit;font-size:15px;border:1px solid #B0B0B0;background:#FFFFFF;border-radius:999px;padding:10px 16px;cursor:pointer;color:#222222}
+.chip[aria-pressed="true"]{border-color:#2E7D4F;background:#E6F2EA;color:#1F6B45;font-weight:700}
+.exp{display:flex;gap:12px;align-items:center;border:1px solid #DDDDDD;border-radius:14px;padding:10px;cursor:pointer;margin-top:10px}
+.exp img{width:56px;height:56px;border-radius:10px;object-fit:cover}
+
+.exp.on{border-color:#2E7D4F;background:#F4FAF6}
+.exp .ver{font-size:13px;font-weight:600;color:#222222;text-decoration:underline;text-underline-offset:3px;padding:6px 4px}
+.pk{font-size:13px;color:#6A6A6A;margin-top:10px;padding-left:2px}
+.mp-bg{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:flex-end;justify-content:center;z-index:60}
+.mp-bg.on{display:flex}
+.mp-box{background:#FFFFFF;width:100%;max-width:440px;border-radius:20px 20px 0 0;padding:26px 22px 22px}
+@media (min-width:600px){.mp-bg{align-items:center}.mp-box{border-radius:20px}}
+.mp-box h2{font-size:21px;margin:0 0 8px}
+.mp-box p{font-size:15px;color:#484848;line-height:1.5;margin:0 0 6px}
+.mp-box ul{margin:10px 0 0;padding-left:18px;font-size:14px;color:#484848;line-height:1.6}
+.mp-box .btn{margin-top:20px}
+.mp-box .back{margin-top:6px}
+.check{display:flex;gap:12px;align-items:flex-start;margin-top:14px;font-size:15px;line-height:1.45}
+.check input,.exp input{-webkit-appearance:none;appearance:none;width:22px;height:22px;margin:0;flex-shrink:0;border:1.5px solid #8A8A8A;border-radius:6px;background:#FFFFFF;display:grid;place-content:center;cursor:pointer}
+.check input{margin-top:0}
+.check input:checked,.exp input:checked{background:#2E7D4F;border-color:#2E7D4F}
+.check input:checked:after,.exp input:checked:after{content:'';width:11px;height:6px;border-left:2.5px solid #FFFFFF;border-bottom:2.5px solid #FFFFFF;transform:rotate(-45deg) translate(1px,-1px)}
+.check input:focus-visible,.exp input:focus-visible{outline:2px solid #2E7D4F;outline-offset:2px}
+.check span{padding-top:1px}
+.btn{display:block;width:100%;margin-top:22px;font:inherit;font-weight:700;font-size:17px;background:#2E7D4F;color:#FFFFFF;border:0;border-radius:12px;padding:16px;cursor:pointer;text-align:center;text-decoration:none}
+.btn:hover{background:#256842}
+.btn.ghost{background:#FFFFFF;color:#222222;border:1px solid #222222}
+.back{font:inherit;background:none;border:0;color:#222222;text-decoration:underline;font-weight:600;cursor:pointer;padding:0;margin-top:14px}
+.note{font-size:13px;color:#6A6A6A;text-align:center;margin-top:12px}
+.err{color:#B3261E;font-size:14px;margin-top:10px;display:none}
+.sum{margin-top:18px;border:1px solid #DDDDDD;border-radius:14px;padding:16px}
+.sum .l{display:flex;justify-content:space-between;gap:12px;font-size:15px;padding:4px 0}
+.sum .tot{font-weight:800;font-size:22px}
+.badge{display:inline-block;background:#E6F2EA;color:#1F6B45;font-weight:700;font-size:13px;padding:5px 10px;border-radius:8px}
+.hide{display:none!important}
+/* confirmación */
+.done{max-width:760px;margin:0 auto;padding:40px 24px 40px;text-align:center}
+.done h1{font-size:40px}
+.tickets{display:flex;flex-direction:column;gap:18px;margin-top:32px;text-align:left}
+.ticket{display:flex;border-radius:22px;overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,.12);background:#FFFFFF}
+.ticket .pic{width:34%;min-height:220px;position:relative}
+.ticket .pic img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.ticket .body{flex:1;padding:22px 24px;position:relative;border-left:2px dashed #DDDDDD}
+.ticket .body:before,.ticket .body:after{content:"";position:absolute;left:-13px;width:24px;height:24px;border-radius:50%;background:#F7F7F7}
+.ticket .body:before{top:-12px}.ticket .body:after{bottom:-12px}
+.tk-k{font-size:12px;font-weight:700;color:#6A6A6A}
+.tk-v{font-size:16px;font-weight:600;margin-top:2px}
+.tk-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:14px}
+.actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:28px}
+.actions .btn{margin-top:0;font-size:15px;padding:14px 10px;display:flex;align-items:center;justify-content:center;gap:8px}
+.next{margin-top:40px;text-align:left;border:1px solid #EBEBEB;border-radius:24px;padding:30px 30px 10px}
+.next h2{font-size:24px;font-weight:700;margin:0;letter-spacing:-.2px}
+.next .sub{color:#6A6A6A;font-size:15px;margin:4px 0 18px}
+.tl{list-style:none;margin:0;padding:0}
+.tl li{display:grid;grid-template-columns:48px 1fr;gap:16px;position:relative;padding-bottom:24px}
+.tl li:not(:last-child):after{content:"";position:absolute;left:23px;top:52px;bottom:4px;border-left:2px dashed #CFE3D6}
+.tl .ic{width:48px;height:48px;border-radius:50%;background:#E6F2EA;display:flex;align-items:center;justify-content:center;color:#2E7D4F}
+.tl li.now .ic{background:#2E7D4F;color:#FFFFFF;box-shadow:0 0 0 6px #E6F2EA}
+.tl .when{display:inline-block;font-size:13px;font-weight:700;color:#1F6B45;background:#F4FAF6;border-radius:999px;padding:4px 10px}
+.tl li.now .when{background:#2E7D4F;color:#FFFFFF}
+.tl h3{font-size:17px;font-weight:700;margin:8px 0 2px}
+.tl p{font-size:15px;line-height:1.5;color:#6A6A6A;margin:0}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#222222;color:#FFFFFF;padding:12px 18px;border-radius:12px;font-size:14px;display:none;z-index:50;max-width:90vw;text-align:center}
+#confetti{position:fixed;inset:0;pointer-events:none;z-index:40}
+@media (max-width:860px){
+  .photo-wrap{width:100%;position:relative;top:0}.photo{height:260px;border-radius:22px;gap:4px}.ph .lab{font-size:12px;padding:6px 10px;right:auto;left:8px;bottom:auto;top:8px}.photo{height:300px}.ph .lab span{display:none}.plan-tag{top:10px;right:10px;font-size:12px}
+  .card{position:relative;left:auto;top:auto;width:auto;margin:-50px 8px 0;padding:26px 20px}
+  .stage{padding:20px 0 60px}
+  h1{font-size:26px}
+  .row{grid-template-columns:1fr}.row .f + .f{border-left:0;border-top:1px solid #B0B0B0}
+  .ticket{flex-direction:column}.ticket .pic{width:100%;min-height:160px}
+  .ticket .body{border-left:0;border-top:2px dashed #DDDDDD}
+  .ticket .body:before,.ticket .body:after{display:none}
+  .tk-grid{grid-template-columns:1fr 1fr}
+  .actions{grid-template-columns:1fr}
+  .done h1{font-size:30px}
+  .next{padding:24px 18px 4px}
+}
+@media print{header,.actions,.next,.done > p,.toast,#confetti{display:none!important}.ticket{box-shadow:none;border:1px solid #DDDDDD;break-inside:avoid}}
+/* Checkout V2 — reutiliza la identidad visual actual. */
+.demo-banner{max-width:1192px;margin:14px auto 0;padding:12px 16px;border:1px solid #D6DCCF;border-radius:12px;background:#F4F6EF;color:#153F2C;font-size:13px;line-height:1.5}
+.demo-banner strong{font-weight:800}
+.stage{display:grid;grid-template-columns:minmax(0,520px) minmax(0,1fr);gap:20px;padding:32px 24px 60px;align-items:start}
+.photo-wrap{grid-row:1;grid-column:2;width:100%;margin:0;top:24px;align-self:start}.photo{height:660px}
+.card{position:relative;left:auto;top:auto;width:100%;grid-column:1;grid-row:1;min-width:0;padding:28px 30px;margin:0}
+.stage[data-stage="4"] .photo-wrap{top:24px}.stage[data-stage="4"] .card{padding-bottom:32px}
+.demo-status{border:1px solid #D8DBD2;border-radius:14px;padding:16px;margin-top:16px;background:#F4F6EF;color:#153F2C;line-height:1.45}
+.demo-status[data-status="rejected"]{background:#FFF4F1;border-color:#F0C8BE;color:#94372A}
+.demo-status[data-status="pending"]{background:#FFF8E7;border-color:#EADDB4;color:#6A501A}
+.participant{border:1px solid #DDDDDD;border-radius:14px;padding:12px;display:flex;align-items:center;gap:10px;margin-top:10px}
+.participant .p-info{flex:1;min-width:0}.participant b{display:block}.participant small{color:#6A6A6A;font-size:13px}
+.participant button{background:none;cursor:pointer;border:1px solid #2E7D4F;border-radius:999px;padding:8px 12px;font:inherit;font-size:13px;font-weight:700;color:#1F6B45}
+.participant button:disabled{cursor:default;border-color:#DFE6DE;color:#477853}
+.demo-choices{display:grid;gap:8px;margin-top:16px}.demo-choices .btn{margin:0}.demo-choices .ghost{border-color:#B0B0B0}
+.demo-secondary{font-size:13px;color:#6A6A6A;line-height:1.5}.demo-muted{font-size:13px;color:#6A6A6A;line-height:1.5;margin-top:8px}
+.btn:disabled{opacity:.5;cursor:not-allowed}.review-list{margin:8px 0;padding-left:22px;font-size:14px;line-height:1.6}
+.icon-check{width:58px;height:58px;border-radius:50%;background:#E6F2EA;color:#1F6B45;display:grid;place-items:center;font-weight:800;font-size:28px;margin:16px 0}
+@media(max-width:860px){.demo-banner{margin:10px 16px 0}.stage{display:flex;flex-direction:column;gap:0;padding:16px 16px 40px}.photo-wrap{width:100%;top:0;order:0}.photo{height:240px}.card{order:1;margin:-28px 8px 0;width:calc(100% - 16px);padding:24px 18px}.stage[data-stage="4"] .photo-wrap{top:0}.stage[data-stage="4"] .card{margin:12px 0 0;width:100%}}
+@media(max-width:360px){.card{padding:20px 14px}.exp img{width:44px;height:44px}.participant{flex-wrap:wrap}}
+
+/* Celebración HILA: paisaje, insignia y confeti finito, sin bloquear controles. */
+.steps span{transition:background-color .35s ease}
+[data-step]:not(.hide){animation:stage-in .32s ease-out both}
+@keyframes stage-in{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}
+.celebration{position:relative;isolation:isolate;overflow:hidden;min-height:208px;margin:16px 0 12px;border-radius:20px;background:linear-gradient(155deg,#E7F1D8 0%,#F7EAC9 74%);display:grid;place-items:center;text-align:center;padding:20px 16px 26px}
+.celebration::before,.celebration::after{content:"";position:absolute;inset:auto -6% 0;height:63%;z-index:-1;background:#A2C4A0;clip-path:polygon(0 80%,14% 43%,23% 61%,41% 12%,56% 55%,70% 20%,88% 65%,100% 35%,100% 100%,0 100%)}
+.celebration::after{height:40%;background:#487E61;clip-path:polygon(0 68%,20% 13%,36% 48%,52% 6%,67% 45%,81% 18%,100% 65%,100% 100%,0 100%)}
+.celebration-sun{position:absolute;top:17px;right:22px;width:40px;height:40px;border-radius:50%;background:#F0B951;box-shadow:0 0 0 7px #F9DDA0;z-index:-1}
+.celebration-badge{position:relative;display:grid;place-items:center;width:110px;height:110px;margin:0 auto;border-radius:50%;background:#236A48;border:6px solid #FEF7E4;box-shadow:0 7px 0 #173F30,0 12px 24px #173F3033;animation:badge-pop .72s cubic-bezier(.22,1.4,.45,1) both}
+.celebration-badge::before{content:"";position:absolute;inset:-14px;border:2px solid #FFF8E6;border-radius:50%;animation:badge-ring .95s .24s ease-out both}
+.celebration-tick{position:relative;width:40px;height:23px;transform:rotate(-45deg) translate(2px,-4px)}
+.celebration-tick::before,.celebration-tick::after{content:"";position:absolute;background:#FFF9E9;border-radius:6px;left:0;bottom:0}
+.celebration-tick::before{width:8px;height:23px;transform-origin:bottom;animation:tick-short .18s .38s ease-out both}
+.celebration-tick::after{width:40px;height:8px;transform-origin:left;animation:tick-long .28s .53s ease-out both}
+.celebration-copy{background:#FEF9EA;color:#214C36;border-radius:999px;padding:7px 15px;margin-top:17px;font-size:14px;font-weight:800;box-shadow:0 3px 9px #173F3020;animation:stage-in .4s .55s both}
+@keyframes badge-pop{0%{opacity:0;transform:scale(.35) rotate(-12deg)}70%{opacity:1;transform:scale(1.07) rotate(3deg)}100%{opacity:1;transform:none}}
+@keyframes badge-ring{0%{opacity:0;transform:scale(.65)}25%{opacity:1}100%{opacity:0;transform:scale(1.45)}}
+@keyframes tick-short{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+@keyframes tick-long{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+#celebration-fx{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:55}
+#celebration-fx i{position:absolute;left:var(--origin);top:var(--start);width:var(--w);height:var(--h);background:var(--color);border-radius:var(--radius);opacity:0;animation:confetti-flight var(--duration) var(--delay) cubic-bezier(.12,.6,.46,1) both}
+@keyframes confetti-flight{0%{opacity:0;transform:translate(0,0) rotate(0) scale(.5)}8%{opacity:1}32%{opacity:1;transform:translate(var(--peak-x),var(--peak-y)) rotate(var(--turn)) scale(1)}85%{opacity:1}100%{opacity:0;transform:translate(var(--end-x),var(--end-y)) rotate(var(--spin)) scale(.7)}}
+.participant-meter{height:7px;background:#DCE5D8;border-radius:999px;overflow:hidden;margin-top:9px}
+.participant-meter span{display:block;width:0;height:100%;background:#2E7D4F;border-radius:inherit;transition:width .45s cubic-bezier(.2,.7,.2,1)}
+.participant[data-done="true"]{background:#F4FAF6;border-color:#CFE3D6}
+.participant[data-new="true"]{animation:participant-pulse .75s ease-out}
+@keyframes participant-pulse{from{box-shadow:0 0 0 5px #CFE3D6;transform:scale(.98)}to{box-shadow:0 0 0 0 transparent;transform:none}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.ph,[data-step]:not(.hide),.celebration-badge,.celebration-badge::before,.celebration-tick::before,.celebration-tick::after,.celebration-copy,.participant[data-new="true"]{animation:none!important}.celebration-badge::before,#celebration-fx{display:none}.steps span,.participant-meter span{transition:none}}
+@media print{#celebration-fx{display:none!important}}
+</style>
+<style>
+body{font-family:system-ui,-apple-system,sans-serif;background:#f5f5ef;color:#233629}.checkout{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:24px;padding-top:30px;padding-bottom:64px;align-items:start}.checkout-card{background:white;padding:clamp(20px,4vw,36px);border-radius:26px;border:1px solid #e0e5db}.checkout-photo{position:sticky;top:20px;border-radius:26px;min-height:490px;background:linear-gradient(0deg,#102a20cb,transparent 65%),url('/band.jpg') center/cover;display:flex;align-items:flex-end;padding:30px;color:white;overflow:hidden}.checkout-photo h2{font-size:clamp(28px,4vw,45px);letter-spacing:-1.1px;line-height:1.1;margin:0;max-width:450px}.checkout-photo p{color:#fff;margin:8px 0 0}.experience{display:grid;grid-template-columns:60px 1fr;gap:10px;border:1px solid #dce2d8;border-radius:14px;padding:12px;margin-top:10px}.experience img{width:60px;height:60px;object-fit:cover;border-radius:10px}.experience label{display:block;font-size:14px;font-weight:700}.experience select{display:block;margin-top:6px;width:100%;font:inherit;padding:9px;border:1px solid #c3ccc1;border-radius:8px;background:white;color:#253a2d}.experience:has(select:focus){border-color:#2e7d4f}.experience .loc{color:#687368;font-size:12px}.notice{margin-top:16px;padding:14px;border-radius:12px;background:#f4ead3;color:#785710;font-size:14px;line-height:1.5}.err{display:block;min-height:0}.err:empty:before{display:none}.err:empty{display:none}.btn:disabled{background:#bbc7bb;color:white;cursor:not-allowed}.status-box{padding:15px 0}.status-box p{line-height:1.6;color:#556257}[hidden]{display:none!important}.check input{appearance:auto;display:inline-block;accent-color:#2e7d4f}.check input:checked:after{display:none}.green{color:#23754b}.sum .l>span:first-child{max-width:68%}.sum .l>strong{text-align:right;white-space:nowrap}.btn.ghost{border-color:#3a6550;color:#204f37}.header-link{font-weight:600;text-decoration:none}.icon-check{margin:0 0 18px;display:grid;place-items:center;width:72px;height:72px;border-radius:50%;background:#e3f2e4;color:#237c4b;font-size:42px;font-weight:bold}.pay-photo{min-height:490px}@media(max-width:780px){.checkout{grid-template-columns:1fr;padding:14px 14px 40px;gap:14px}.checkout-photo{position:static;min-height:180px;padding:22px;grid-row:1}.checkout-card{grid-row:2}.checkout-photo h2{font-size:28px}header .wrap{padding:10px 14px}.header-link{font-size:13px}.experience{grid-template-columns:48px 1fr}.experience img{width:48px;height:48px}}@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;animation:none!important}}
+</style></head><body><header><div class="wrap"><a href="/"><img src="/hila-logo-verde.svg" alt="HILA · Sal a vivirlo" style="height:48px;width:auto;display:block"></a><a class="header-link" href="/#experiencias">Volver a experiencias</a></div></header>
+<main class="wrap checkout"><section class="checkout-card">
+<div id="plan"><p class="kicker">Tu plan de aventura</p><h1>¿A dónde vamos?</h1><p class="lead">Elige tus experiencias, fechas y cuántas personas van.</p>
+<div id="experience-list" aria-live="polite">Consultando fechas disponibles…</div>
+<label class="f group">¿Cuántas personas van?<select id="qty"><option value="1">1 persona</option><option value="2">2 personas</option><option value="3">3 personas</option><option value="4">4 personas</option><option value="5">5 personas</option><option value="6">6 personas</option></select></label>
+<div id="total" class="sum" aria-live="polite">Elige una fecha para consultar el total.</div><div id="closed" class="notice">Por ahora puedes consultar fechas. Las reservas todavía no están abiertas.</div><p id="plan-error" class="err" role="alert"></p>
+<button type="button" class="btn" id="next" disabled>Continuar al pago</button></div>
+<div id="buyer" hidden><p class="kicker">Resumen y pago</p><h1>Estás a un paso de tu aventura</h1><p class="lead">Reserva pagando el total. Cada participante completará su perfil después del pago.</p><div class="sum" id="buyer-summary"></div><form id="buyer-form" autocomplete="on"><div class="group"><label class="f">Nombre del comprador<input id="name" required maxlength="150" autocomplete="name"></label><label class="f">Correo del comprador<input id="email" required maxlength="254" type="email" autocomplete="email"></label></div><p class="q">Antes de reservar</p><div id="requirements"></div><label class="check"><input type="checkbox" id="eligible" required><span>Todos los participantes son mayores de edad y cumplen los requisitos de las experiencias seleccionadas.</span></label><label class="check"><input type="checkbox" id="terms" required><span>He leído y acepto los <a href="/terminos-y-condiciones.html" target="_blank" rel="noopener">términos y condiciones</a> y las <a href="/politicas-de-cancelacion.html" target="_blank" rel="noopener">políticas de cancelación</a>.</span></label><label class="check"><input type="checkbox" id="privacy" required><span>He leído el <a href="/aviso-de-privacidad.html" target="_blank" rel="noopener">aviso de privacidad</a>.</span></label><div id="challenge" style="margin-top:16px"></div><p id="buyer-error" class="err" role="alert"></p><button type="submit" class="btn" id="pay" disabled>Preparar pago con Mercado Pago</button></form><p class="note">El pago se realiza directamente en Mercado Pago. HILA no solicita tus datos de tarjeta.</p><button class="back" id="back" type="button">Editar experiencias</button></div>
+<div id="payment" hidden><div id="success-icon" class="icon-check" hidden>✓</div><p class="kicker">Estado de la reserva</p><h1 id="payment-title">Consulta tu pago</h1><div class="status-box"><p id="payment-status" role="status" aria-live="polite"></p><a id="mp-link" class="btn" target="_blank" rel="noopener noreferrer" hidden>Abrir Mercado Pago</a><button type="button" id="verify" class="btn ghost">Verificar estado del pago</button><button type="button" id="retry" class="back" hidden>Reintentar el mismo intento</button><a href="/" id="home" class="btn" hidden>Volver a HILA</a><p id="payment-error" class="err" role="alert"></p></div></div>
+</section><aside class="checkout-photo" id="photo"><div><h2>Tu próxima aventura empieza aquí.</h2><p>Sal a vivirlo con HILA.</p></div></aside></main><script defer src="/hila-checkout-prod.js"></script></body></html>

@@ -44,15 +44,15 @@ copyMedia('.',false);
 copyMedia('img',true);
 copyMedia('assets',true);
 fs.writeFileSync(path.join(out,'hila-email-logo.png'),Buffer.from(fs.readFileSync(path.join(root,'hila-email-logo.png.b64'),'utf8').trim(),'base64'));
-// Prelaunch booking page: no personal data, payment or reservation collection.
-fs.writeFileSync(path.join(out,'reservar.html'),'<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>HILA · Próximamente</title><style>*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:#f3f1e9;color:#193f2c;font-family:system-ui,sans-serif;padding:24px}main{max-width:520px;background:white;padding:clamp(24px,6vw,48px);border-radius:24px;box-shadow:0 12px 48px #193f2c12}img{width:110px}h1{font-size:clamp(28px,5vw,42px);letter-spacing:-.04em;line-height:1.1}p{line-height:1.6;color:#53665c}a{display:inline-block;background:#193f2c;color:white;padding:14px 20px;border-radius:12px;text-decoration:none;font-weight:700}</style></head><body><main><img src="hila-logo-color.svg" alt="HILA"><h1>Tu próxima aventura está por comenzar.</h1><p>Las reservas aún no están abiertas. Muy pronto podrás elegir tu experiencia y reservar tus lugares.</p><a href="index.html#experiencias">Explorar experiencias</a></main></body></html>');
+// Public checkout; all payment operations remain independently gated.
+for(const file of ['reservar.html','hila-checkout-prod.js']) fs.copyFileSync(path.join(root,'production','web',file),path.join(out,file));
 fs.writeFileSync(path.join(out,'_headers'),[
   '/*',
   '  X-Robots-Tag: noindex, nofollow',
-  "  Content-Security-Policy: script-src 'self' 'unsafe-inline'; connect-src 'self'; form-action 'none'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'",
+  "  Content-Security-Policy: script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com; connect-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; form-action 'none'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'",
   '  X-Content-Type-Options: nosniff',
   '  Referrer-Policy: no-referrer',
   ''
 ].join('\n'));
 fs.writeFileSync(path.join(out,'robots.txt'),'User-agent: *\nDisallow: /\n');
-console.log('HILA PROD: prelaunch public build ready. QA, SQL, and checkout excluded.');
+console.log('HILA PROD: prelaunch public build ready. QA and SQL excluded.');
