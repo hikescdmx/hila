@@ -17,6 +17,7 @@ const fakeFetch=async(url,options)=>{
  if(url.endsWith('/hila_confirmar_pago_prod')){
   const b=JSON.parse(options.body);assert.equal(b.p_pagado_cliente_centavos,2234816);assert.equal(b.p_importe_centavos,2071000);return response({ok:true,estado_reserva:'pagada'});
  }
+ if(url.endsWith('/hila_liberar_checkout_prod')){assert.equal(JSON.parse(options.body).p_estado_terminal,'expired');return response({ok:true});}
  if(url.endsWith('/hila_preparar_checkout_prod'))return response({ok:true});
  if(url.endsWith('/hila_asociar_orden_prod'))return response({ok:true});
  if(url.endsWith('/v1/orders')){assert.equal(options.headers['X-Idempotency-Key'],id);return response(order,201);}
@@ -38,5 +39,8 @@ async function req(body,auth=key){calls=[];const r=await handler(new Request('ht
  s={...s,orden_id:null,estado:'preparado'};env.HILA_PROD_ORDERS_READY='true';
  [status,d]=await req({accion:'crear',intento_id:id,salidas:[sid],cantidad:2,total_centavos:2071000,nombre:'Nombre ejemplo',correo:'qa@example.invalid'});assert.equal(status,201);assert.equal(d.checkout_url,order.checkout_url);assert.equal(calls.length,5);
  order.checkout_url='https://example.invalid/checkout/v1/redirect?order_id='+orderId;[status,d]=await req({accion:'crear',intento_id:id,salidas:[sid],cantidad:2,total_centavos:2071000,nombre:'Nombre ejemplo',correo:'qa@example.invalid'});assert.equal(status,502);assert.equal(d.checkout_url,undefined);
- console.log('PASS: 10 mocked checks, no external requests');
+ s={...s,orden_id:orderId,estado:'orden_creada'};order={...order,status:'expired',status_detail:'expired',total_paid_amount:'0.00',transactions:{payments:[]}};
+ [status,d]=await req({accion:'verificar',intento_id:id});assert.equal(d.estado,'liberado');assert.equal(calls.length,3);
+ order.total_paid_amount='1.00';[status,d]=await req({accion:'verificar',intento_id:id});assert.equal(d.confirmada,false);assert.equal(calls.length,2);
+ console.log('PASS: 12 mocked checks, no external requests');
 })().catch(e=>{console.error(e);process.exitCode=1});

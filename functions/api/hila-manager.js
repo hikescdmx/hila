@@ -54,6 +54,7 @@ export async function onRequest({request,env}){
   }
   let path,body;
   if(b.accion==='panel'&&Object.keys(b).length===1){path='/rest/v1/rpc/hila_manager_panel';body={};}
+  else if(b.accion==='asistencia'&&Object.keys(b).length===2&&UUID.test(b.reserva_id||'')){path='/rest/v1/rpc/hila_manager_asistencia_prod';body={p_reserva_id:b.reserva_id};}
   else if(b.accion==='experiencias'&&Object.keys(b).length===1){path='/rest/v1/rpc/hila_manager_experiencias';body={};}
   else if(b.accion==='publicaciones'&&Object.keys(b).length===1){path='/rest/v1/rpc/hila_manager_publicaciones';body={};}
   else if(b.accion==='publicar_plan'&&Object.keys(b).length===3&&UUID.test(b.id||'')&&Number.isInteger(b.revision)&&b.revision>=1){path='/rest/v1/rpc/hila_manager_publicar_plan';body={p_id:b.id,p_revision:b.revision};}

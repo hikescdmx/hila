@@ -29,6 +29,14 @@ function matches(o,s){
     o.external_reference===s.referencia_externa&&o.currency==="MXN"&&o.country_code==="MEX"&&
     cents(o.total_amount)===s.total_centavos;
 }
+function terminalWithoutCharge(o){
+  if(!["canceled","expired"].includes(o?.status)||!zeroOrAbsent(o.total_paid_amount))return false;
+  const t=o.transactions;
+  if(t!=null&&(typeof t!=="object"||Array.isArray(t)||Object.keys(t).some(k=>!["payments","refunds","chargebacks"].includes(k))))return false;
+  const ps=t?.payments??[];
+  return Array.isArray(ps)&&ps.length<=50&&ps.every(p=>p&&["failed","canceled","expired"].includes(p.status)&&zeroOrAbsent(p.paid_amount)&&zeroOrAbsent(p.confirmed_amount))&&
+    [o.refunds,o.chargebacks,t?.refunds,t?.chargebacks,...ps.flatMap(p=>[p?.refunds,p?.chargebacks])].every(noEntries);
+}
 function approval(o,s){
   if(!matches(o,s)||o.status!=="processed"||
     ![null,undefined,"","accredited"].includes(o.status_detail))return null;
@@ -155,6 +163,11 @@ Deno.serve(async request=>{
     if(!validSnapshot(s,id)||!realOrder(s.orden_id))return fail(404,"Orden no localizada.");
     const o=await mp("/v1/orders/"+encodeURIComponent(s.orden_id));
     if(!matches(o,s))return fail(409,"Orden no coincide; revisar.");
+    if(terminalWithoutCharge(o)){
+      const released=await rpc("hila_liberar_checkout_prod",{p_intento_id:id,p_orden_id:s.orden_id,p_referencia:s.referencia_externa,p_monto_centavos:s.total_centavos,p_estado_terminal:o.status});
+      if(released?.ok!==true)return fail(409,"Orden terminal requiere revisión; no liberar más cupos.");
+      return json(200,{ok:true,ambiente:"produccion",estado:"liberado",intento_id:id,confirmada:false});
+    }
     const a=approval(o,s);
     if(!a)return json(200,{ok:true,ambiente:"produccion",estado:"pendiente_revision",intento_id:id,confirmada:false});
     const done=await rpc("hila_confirmar_pago_prod",{p_intento_id:id,p_orden_id:s.orden_id,p_referencia:s.referencia_externa,...a});

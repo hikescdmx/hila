@@ -10,6 +10,7 @@ const fakeFetch=async(url,options)=>{
  calls.push({url,options});
  if(url.endsWith('/v1/orders/'+orderId))return response(order);
  if(url.endsWith('/hila_consultar_intento_prod'))return response(snapshot);
+ if(url.endsWith('/hila_liberar_checkout_prod')){assert.equal(JSON.parse(options.body).p_estado_terminal,'expired');return response({ok:true,reintento:false});}
  if(url.endsWith('/hila_asociar_orden_prod'))return response({ok:true});
  if(url.endsWith('/hila_confirmar_pago_prod')){const b=JSON.parse(options.body);assert.equal(b.p_pagado_cliente_centavos,2234816);assert.equal(b.p_importe_centavos,2071000);return response({ok:true,estado_reserva:'pagada',reintento:true});}
  throw Error('Unexpected');
@@ -31,5 +32,7 @@ async function req({id=orderId,type='order',valid=true,offset=0,body={}}={}){
  snapshot.orden_id=orderId;order.transactions.payments.push({...order.transactions.payments[0],id:'PAYXYZ'});[status,d]=await req();assert.equal(status,409);assert.equal(calls.length,2);
  order.transactions.payments.pop();order.status='canceled';[status,d]=await req();assert.equal(status,200);assert.equal(d.requiere_revision,true);assert.equal(calls.length,2);
  order.status='processed';order.external_reference='unrelated';[status,d]=await req();assert.equal(status,200);assert.equal(d.ignorada,true);assert.equal(calls.length,1);
- assert.ok(!logs.join('').includes(secret));console.log('PASS: 9 signed webhook scenarios with mock API, no external network');
+ order.external_reference=ref;order.status='expired';order.total_paid_amount='0.00';order.transactions={payments:[]};[status,d]=await req();assert.equal(status,200);assert.equal(d.liberada,true);assert.equal(calls.length,3);
+ order.transactions={payments:[{status:'processing',paid_amount:'0.00'}]};[status,d]=await req();assert.equal(d.requiere_revision,true);assert.equal(calls.length,2);
+ assert.ok(!logs.join('').includes(secret));console.log('PASS: 11 signed webhook scenarios with mock API, no external network');
 })().catch(e=>{console.error(e);process.exitCode=1});

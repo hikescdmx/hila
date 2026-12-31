@@ -23,6 +23,14 @@ function matches(o,s){
     o.external_reference===s.referencia_externa&&o.currency==="MXN"&&o.country_code==="MEX"&&
     cents(o.total_amount)===s.total_centavos;
 }
+function terminalWithoutCharge(o){
+  if(!["canceled","expired"].includes(o?.status)||!zeroOrAbsent(o.total_paid_amount))return false;
+  const t=o.transactions;
+  if(t!=null&&(typeof t!=="object"||Array.isArray(t)||Object.keys(t).some(k=>!["payments","refunds","chargebacks"].includes(k))))return false;
+  const ps=t?.payments??[];
+  return Array.isArray(ps)&&ps.length<=50&&ps.every(p=>p&&["failed","canceled","expired"].includes(p.status)&&zeroOrAbsent(p.paid_amount)&&zeroOrAbsent(p.confirmed_amount))&&
+    [o.refunds,o.chargebacks,t?.refunds,t?.chargebacks,...ps.flatMap(p=>[p?.refunds,p?.chargebacks])].every(noEntries);
+}
 function approval(o,s){
   if(!matches(o,s)||o.status!=="processed"||
     ![null,undefined,"","accredited"].includes(o.status_detail))return null;
@@ -99,8 +107,16 @@ Deno.serve(async request=>{
     let s=await rpc("hila_consultar_intento_prod",{p_intento_id:id,p_orden_id:null});
     if(s?.ok!==true||s.ambiente!=="produccion"||s.intento_id!==id||s.moneda!=="MXN"||
       !Number.isInteger(s.total_centavos)||s.total_centavos<=0||s.referencia_externa!==o.external_reference||!matches(o,s))return fail(409,"Intención local no coincide; revisar.");
-    // For an order not yet paid, keep its hold intact. In particular a refund,
-    // chargeback or terminal state must never release seats by this handler.
+    if(terminalWithoutCharge(o)){
+      if(!s.orden_id){
+        const bind=await rpc("hila_asociar_orden_prod",{p_intento_id:id,p_orden_id:o.id,p_referencia:s.referencia_externa,p_monto_centavos:s.total_centavos});
+        if(bind?.ok!==true)return fail(409,"No se pudo vincular orden terminal.");
+      }
+      const released=await rpc("hila_liberar_checkout_prod",{p_intento_id:id,p_orden_id:o.id,p_referencia:s.referencia_externa,p_monto_centavos:s.total_centavos,p_estado_terminal:o.status});
+      if(released?.ok!==true)return fail(409,"Orden terminal requiere revisión; no liberar.");
+      return report({ignorada:false,confirmada:false,liberada:true,reintento:released.reintento===true});
+    }
+    // Uncertain, refunded or disputed orders never release seats here.
     if(o.status!=="processed")return report({ignorada:false,confirmada:false,requiere_revision:!["created","action_required","processing"].includes(o.status)});
     const a=approval(o,s);
     if(!a)return fail(409,"Pago no conciliable automáticamente; conservar cupos y revisar.");
