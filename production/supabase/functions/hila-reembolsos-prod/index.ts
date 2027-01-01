@@ -56,6 +56,34 @@ function validate(o,q,after){
  if(!refOK(r?.id)||r.status!=="processed"||r.transaction_id!==p.id||!(amt===q.importe_centavos||(q.importe_centavos===q.precio_original_centavos&&prev.length===0&&amt===q.pagado_cliente_centavos)))return null;
  return {id:r.id,amount:amt};
 }
+// Keep cancellation transactional: no access tokens, tracking links or personal data beyond the order reference.
+function renderCancellation(mail){
+ const esc=v=>String(v).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+ const mx=n=>new Intl.NumberFormat("es-MX",{style:"currency",currency:"MXN"}).format(n/100)+" MXN";
+ const paid=mail.importe_centavos>0;
+ const amount=mx(mail.importe_centavos);
+ const providerAmount=paid?mx(mail.importe_mp_centavos):null;
+ const note=paid?"Mercado Pago confirmó la devolución por "+providerAmount+". La acreditación depende del medio de pago y del emisor.":"No corresponde devolución de dinero según la política aplicable.";
+ const subject="HILA · Tu cancelación fue confirmada";
+ const text="Tu cancelación ha sido procesada.\nOrden: "+mail.orden_id+"\nLugares cancelados: "+mail.lugares+"\nImporte de devolución HILA: "+amount+".\n"+note+"\nSi tienes dudas, contacta a HILA.\nHILA · Sal a vivirlo.";
+ const html=`<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tu cancelación fue confirmada</title></head>
+ <body style="margin:0;padding:0;background:#EDE9E0;color:#122A35;font-family:Arial,Helvetica,sans-serif;">
+ <div style="display:none!important;visibility:hidden;opacity:0;height:0;width:0;overflow:hidden;">Consulta el resumen de tu cancelación y el estado de tu devolución.</div>
+ <table role="presentation" width="100%" cellspacing="0" cellpadding="0" bgcolor="#EDE9E0"><tr><td align="center" style="padding:16px 10px 28px;">
+ <!--[if mso]><table role="presentation" width="560" align="center"><tr><td><![endif]-->
+ <table role="presentation" width="100%" cellspacing="0" cellpadding="0" bgcolor="#F8F4EA" style="max-width:560px;margin:auto;">
+ <tr><td style="padding:13px 24px;border-bottom:1px solid #E3DED2;"><table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr><td><img src="https://hilasav.mx/hila-email-logo.png" alt="HILA · Sal a vivirlo." width="84" style="display:block;width:84px;height:auto;border:0;color:#153F2C;font-weight:bold;"></td><td align="right" style="font-size:11px;letter-spacing:1px;color:#455967;">TU RESERVA</td></tr></table></td></tr>
+ <tr><td bgcolor="#122A35" style="padding:34px 26px 30px;"><p style="font-size:12px;letter-spacing:2px;font-weight:bold;margin:0 0 16px;color:#E7B961;">CANCELACIÓN CONFIRMADA</p><h1 style="font-size:34px;line-height:1.1;letter-spacing:-1px;margin:0 0 14px;color:#FFF9EF;">Tu cancelación está confirmada.</h1><p style="font-size:16px;line-height:1.5;margin:0;color:#FFF9EF;">Hemos procesado la cancelación de los lugares indicados en tu reserva.</p></td></tr>
+ <tr><td style="padding:26px 24px 30px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #D8D5CB;border-radius:10px;">
+ <tr><td bgcolor="#E9EBE4" style="padding:22px;border-radius:10px 10px 0 0;"><p style="margin:0 0 8px;font-size:12px;font-weight:bold;letter-spacing:1px;color:#455967;">IMPORTE DE DEVOLUCIÓN HILA</p><p style="margin:0;font-size:32px;line-height:1.2;font-weight:bold;color:#122A35;">${esc(amount)}</p></td></tr>
+ <tr><td style="padding:18px 20px;"><table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr><td style="font-size:14px;color:#455967;padding-bottom:10px;">Lugares cancelados</td><td align="right" style="font-size:16px;font-weight:bold;color:#122A35;padding-bottom:10px;">${esc(mail.lugares)}</td></tr><tr><td colspan="2" style="border-top:1px solid #D8D5CB;padding-top:12px;font-size:12px;color:#455967;">REFERENCIA DE ORDEN<br><strong style="font-size:14px;color:#122A35;word-break:break-all;">${esc(mail.orden_id)}</strong></td></tr></table></td></tr></table>
+ <h2 style="font-size:22px;line-height:1.2;color:#122A35;margin:25px 0 10px;">${paid?"Sobre tu devolución":"Sobre tu cancelación"}</h2><p style="font-size:16px;line-height:1.6;color:#455967;margin:0 0 16px;">${esc(note)}</p>
+ <p style="font-size:15px;line-height:1.5;color:#455967;margin:0;">Si tienes dudas, contacta a HILA. Esperamos volver a encontrarnos en otra aventura.</p></td></tr>
+ <tr><td align="center" style="padding:22px 24px;border-top:1px solid #D8D5CB;"><p style="font-size:17px;font-weight:bold;color:#122A35;margin:0 0 8px;">HILA · Sal a vivirlo.</p><p style="font-size:11px;line-height:1.5;color:#52636A;margin:0;">Notificación de cancelación. No es un comprobante fiscal.</p></td></tr>
+ </table><!--[if mso]></td></tr></table><![endif]--></td></tr></table></body></html>`;
+ return {subject,text,html};
+}
+
 Deno.serve(async request=>{
  if(request.method!=="POST")return fail(405,"Método no permitido.");
  const internal=Deno.env.get("HILA_PROD_EDGE_KEY")||"",token=Deno.env.get("MP_PROD_ACCESS_TOKEN")||"";
@@ -78,10 +106,9 @@ Deno.serve(async request=>{
     if(Deno.env.get("HILA_PROD_EMAILS_READY")!=="true"||!/^re_[A-Za-z0-9_-]{10,}$/.test(rk))return state;
     const mail=await rpc("hila_cancelacion_correo_prod",{p_id:b.id,p_accion:"reclamar",p_proveedor:null});
     state=mail.correo_estado;if(mail.enviar!==true)return state;
-    const mx=n=>new Intl.NumberFormat("es-MX",{style:"currency",currency:"MXN"}).format(n/100);
     let id=null;
     try{
-     const rr=await fetch("https://api.resend.com/emails",{method:"POST",headers:{Authorization:"Bearer "+rk,"Content-Type":"application/json","Idempotency-Key":"hila-cancel-"+b.id},body:JSON.stringify({from:"HILA · Sal a vivirlo <aventuras@hilasav.mx>",to:[mail.destinatario],subject:"HILA · Tu cancelación fue confirmada",text:"Tu cancelación ha sido procesada.\nOrden: "+mail.orden_id+"\nLugares cancelados: "+mail.lugares+"\nImporte de devolución HILA: "+mx(mail.importe_centavos)+" MXN.\n"+(mail.importe_centavos>0?"Mercado Pago confirmó la devolución por "+mx(mail.importe_mp_centavos)+" MXN. Su acreditación depende del medio de pago y del emisor.":"No corresponde devolución de dinero según la política aplicable.")+"\nSi tienes dudas, contacta a HILA.\nSal a vivirlo."}),redirect:"error",signal:AbortSignal.timeout(7000)});
+     const rr=await fetch("https://api.resend.com/emails",{method:"POST",headers:{Authorization:"Bearer "+rk,"Content-Type":"application/json","Idempotency-Key":"hila-cancel-"+b.id},body:JSON.stringify({from:"HILA · Sal a vivirlo <aventuras@hilasav.mx>",to:[mail.destinatario],...renderCancellation(mail)}),redirect:"error",signal:AbortSignal.timeout(7000)});
      if(rr.ok){const m=await rr.json();if(typeof m.id==="string")id=m.id;}
     }catch{}
     const fin=await rpc("hila_cancelacion_correo_prod",{p_id:b.id,p_accion:"finalizar",p_proveedor:id});state=fin.correo_estado;

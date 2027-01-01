@@ -19,6 +19,23 @@ async function run({q={},initial='preparado',first=orig,after=withRefs(orig,[ref
  const res=await handler(new Request('https://fake.test',{method:'POST',headers:{'x-hila-internal-key':auth?'x'.repeat(40):'wrong'},body:JSON.stringify({id,accion})}));
  return {status:res.status,body:await res.json(),posts,applies,refundBody:body};
 }
+// The exact production email renderer uses a synthetic fixture; no network, DB or payment.
+const ctx={Deno:{serve:()=>{}},TextEncoder,Intl};
+vm.createContext(ctx);vm.runInContext(src,ctx);
+const render=vm.runInContext('renderCancellation',ctx);
+for(const mail of [
+ {orden_id:'ORD<TEST>',lugares:1,importe_centavos:1687,importe_mp_centavos:1687},
+ {orden_id:'ORD123',lugares:2,importe_centavos:4000,importe_mp_centavos:4316},
+ {orden_id:'ORD123',lugares:1,importe_centavos:0,importe_mp_centavos:0}
+]){
+ const e=render(mail);
+ assert.match(e.html,/<html lang="es">/);assert.match(e.html,/hila-email-logo\.png/);
+ assert.match(e.html,/CANCELACIÓN CONFIRMADA/);assert.ok(!e.html.includes('ORD<TEST>'));
+ assert.match(e.text,/Importe de devolución HILA/);
+ if(mail.importe_centavos===0){assert.match(e.html,/No corresponde devolución/);assert.doesNotMatch(e.html,/Mercado Pago confirmó/);}
+ else {assert.match(e.html,/Mercado Pago confirmó/);assert.ok(e.html.includes((mail.importe_mp_centavos/100).toFixed(2)));}
+}
+
 (async()=>{
  let r=await run();assert.equal(r.body.estado,'aplicado');assert.equal(r.posts,1);assert.deepEqual(r.refundBody,{});
  r=await run({q:{importe_centavos:1000},after:withRefs(orig,[ref('REF123','10.00')])});assert.equal(r.body.estado,'aplicado');assert.equal(r.refundBody.transactions[0].amount,'10.00');
@@ -36,5 +53,5 @@ async function run({q={},initial='preparado',first=orig,after=withRefs(orig,[ref
  r=await run({claim:false});assert.equal(r.posts,0);assert.equal(r.body.estado,'revision');
  r=await run({failPost:true,after:orig});assert.equal(r.body.estado,'revision');assert.equal(r.posts,1);assert.equal(r.applies,0);
  r=await run({accion:'consultar'});assert.equal(r.posts,0);assert.equal(r.body.estado,'preparado');
- console.log('16 mock tests passed; no external calls');
+ console.log('16 cancellation mock tests + 3 email rendering scenarios passed; no external calls');
 })().catch(e=>{console.error(e);process.exit(1)});
