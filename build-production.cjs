@@ -8,7 +8,7 @@ if (process.env.CF_PAGES_BRANCH && process.env.CF_PAGES_BRANCH !== 'release/hila
 }
 const catalog = ['index.html','via-ferrata.html','nevado-de-colima.html','rapel-corral-de-piedra.html','kayak-xochimilco.html'];
 const pages = [...catalog,'aviso-de-privacidad.html','terminos-y-condiciones.html','politicas-de-cancelacion.html','manager.html'];
-const scripts = ['hila-landing-catalogo.js','hila-mapa.js'];
+const scripts = ['hila-landing-catalogo.js','hila-mapa.js','hila-manager-reporte.js'];
 const media = /\.(?:png|jpe?g|gif|webp|avif|ico|svg|mp4|webm|woff2?|ttf|otf|css)$/i;
 fs.rmSync(out,{recursive:true,force:true});
 fs.mkdirSync(out,{recursive:true});

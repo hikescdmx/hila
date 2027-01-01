@@ -21,7 +21,7 @@ export async function onRequest({request,env}){
   let b;try{b=JSON.parse(raw+dec.decode());}catch{return fail(400,'Solicitud inválida');}
   if(!b||typeof b!=='object'||Array.isArray(b))return fail(400,'Solicitud inválida');
   const base={'apikey':key,'Content-Type':'application/json'};
-  const send=(path,body,headers=base)=>fetch(SB+path,{method:'POST',headers,body:JSON.stringify(body),redirect:'error',cache:'no-store',signal:AbortSignal.timeout(10000)});
+  const send=(path,body,headers=base,timeout=10000)=>fetch(SB+path,{method:'POST',headers,body:JSON.stringify(body),redirect:'error',cache:'no-store',signal:AbortSignal.timeout(timeout)});
   if(b.accion==='login'){
    if(Object.keys(b).length!==3||typeof b.email!=='string'||b.email.length>254||!b.email.includes('@')||typeof b.password!=='string'||b.password.length<8||b.password.length>256)return fail(400,'Completa tus credenciales.');
    const r=await send('/auth/v1/token?grant_type=password',{email:b.email,password:b.password});
@@ -69,6 +69,11 @@ export async function onRequest({request,env}){
   if(b.accion==='panel'&&Object.keys(b).length===1){path='/rest/v1/rpc/hila_manager_panel';body={};}
   else if(b.accion==='asistencia'&&Object.keys(b).length===2&&UUID.test(b.reserva_id||'')){path='/rest/v1/rpc/hila_manager_asistencia_prod';body={p_reserva_id:b.reserva_id};}
   else if(['consultar','exportar'].includes(b.accion)&&Object.keys(b).length===2&&UUID.test(b.participante_id||'')){path='/rest/v1/rpc/hila_manager_ficha_prod';body={p_participante_id:b.participante_id,p_accion:b.accion};}
+  else if(b.accion==='reporte'){
+   const fields=['accion','experiencia','desde','hasta','estado','incluir_fichas'],date=/^\d{4}-\d{2}-\d{2}$/;
+   if(Object.keys(b).length!==fields.length||!fields.every(k=>Object.hasOwn(b,k))||(b.experiencia!==null&&!['vf','col','rap','kay'].includes(b.experiencia))||![b.desde,b.hasta].every(v=>v===null||(typeof v==='string'&&date.test(v)))||(b.desde&&b.hasta&&b.desde>b.hasta)||!['todos','completos','pendientes'].includes(b.estado)||typeof b.incluir_fichas!=='boolean')return fail(400,'Revisa los filtros del reporte.');
+   path='/rest/v1/rpc/hila_manager_reporte_prod';body={p_experiencia:b.experiencia,p_desde:b.desde,p_hasta:b.hasta,p_estado:b.estado,p_incluir_fichas:b.incluir_fichas};
+  }
   else if(b.accion==='experiencias'&&Object.keys(b).length===1){path='/rest/v1/rpc/hila_manager_experiencias';body={};}
   else if(b.accion==='publicaciones'&&Object.keys(b).length===1){path='/rest/v1/rpc/hila_manager_publicaciones';body={};}
   else if(b.accion==='publicar_plan'&&Object.keys(b).length===3&&UUID.test(b.id||'')&&Number.isInteger(b.revision)&&b.revision>=1){path='/rest/v1/rpc/hila_manager_publicar_plan';body={p_id:b.id,p_revision:b.revision};}
@@ -80,7 +85,7 @@ export async function onRequest({request,env}){
   }
   else if(b.accion==='logout'&&Object.keys(b).length===1){const r=await send('/auth/v1/logout?scope=local',{},auth);return r.ok?reply(200,{ok:true}):fail(401,'Sesión finalizada.');}
   else return fail(409,'Este módulo comercial aún no está habilitado.');
-  const r=await send(path,body,auth);
+  const r=await send(path,body,auth,b.accion==='reporte'?45000:10000);
   if(!r.ok)return fail(r.status===401?401:r.status===403?403:502,'No se pudo consultar HILA Manager.');
   const d=await r.json();if(d?.ok!==true)return fail(409,typeof d?.error==='string'?d.error:'Operación no disponible.');if(d.ambiente!=='produccion')return fail(502,'Respuesta de producción inválida.');
   return reply(200,d);
