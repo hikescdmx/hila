@@ -65,6 +65,20 @@ export async function onRequest({request,env}){
    if(!['clave_configurada','destinatario_prueba_configurado','despacho_habilitado'].every(k=>typeof d[k]==='boolean')||!['pendientes','aceptados','revision'].every(k=>Number.isSafeInteger(d[k])&&d[k]>=0))return fail(502,'Respuesta inválida.');
    return reply(200,{ok:true,clave_configurada:d.clave_configurada,destinatario_prueba_configurado:d.destinatario_prueba_configurado,despacho_habilitado:d.despacho_habilitado,pendientes:d.pendientes,aceptados:d.aceptados,revision:d.revision});
   }
+  if(b.accion==='reembolso_total'){
+   const keys=['accion','reserva_id','importe_centavos','operacion'];
+   if(Object.keys(b).length!==keys.length||!keys.every(k=>Object.hasOwn(b,k))||!UUID.test(b.reserva_id||'')||!Number.isSafeInteger(b.importe_centavos)||b.importe_centavos<=0||!['consultar','iniciar'].includes(b.operacion))return fail(400,'Revisa los datos del reembolso.');
+   const shared=env.HILA_PROD_EDGE_KEY||'';if(shared.length<40)return fail(503,'Configuración privada pendiente.');
+   const p=await send('/rest/v1/rpc/hila_manager_reembolso_prod',{p_reserva_id:b.reserva_id,p_importe_centavos:b.importe_centavos,p_accion:b.operacion},auth);
+   if(!p.ok)return fail(p.status===401?401:p.status===403?403:502,'No se pudo autorizar el reembolso.');
+   const d=await p.json();if(d?.ok!==true)return fail(409,d?.error||'Reembolso no disponible.');if(d.ambiente!=='produccion'||d.importe_centavos!==b.importe_centavos)return fail(502,'Respuesta inválida.');
+   if(d.estado==='elegible'||d.estado==='confirmado')return reply(200,d);
+   if(!UUID.test(d.id||'')||!['preparado','solicitado'].includes(d.estado))return fail(502,'Caso inválido.');
+   const e=await send('/functions/v1/hila-reembolsos-prod',{id:d.id,accion:b.operacion},{...base,'x-hila-internal-key':shared},45000);
+   const v=await e.json();if(!e.ok||v?.ok!==true)return fail(502,v?.error||'No se pudo verificar. Consulta estado antes de repetir.');
+   if(v.ambiente!=='produccion'||v.importe_centavos!==b.importe_centavos||!['preparado','revision','confirmado'].includes(v.estado))return fail(502,'Respuesta inválida.');
+   return reply(200,v);
+  }
   let path,body;
   if(b.accion==='panel'&&Object.keys(b).length===1){path='/rest/v1/rpc/hila_manager_panel';body={};}
   else if(b.accion==='asistencia'&&Object.keys(b).length===2&&UUID.test(b.reserva_id||'')){path='/rest/v1/rpc/hila_manager_asistencia_prod';body={p_reserva_id:b.reserva_id};}
