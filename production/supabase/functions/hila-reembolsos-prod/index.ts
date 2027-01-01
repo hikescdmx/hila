@@ -1,4 +1,4 @@
-// HILA PROD | Private full refund only. Never automatically retry POST.
+// HILA PROD | Cancellation engine. Verify existing refund history before sending.
 // @ts-nocheck
 const PROJECT = "https://dcuegwerwfqvyfievtcy.supabase.co";
 const MP = "https://api.mercadopago.com";
@@ -28,45 +28,33 @@ function matches(o,s){
     o.external_reference===s.referencia_externa&&o.currency==="MXN"&&o.country_code==="MEX"&&
     cents(o.total_amount)===s.total_centavos;
 }
-function terminalWithoutCharge(o){
-  if(!["canceled","expired"].includes(o?.status)||!zeroOrAbsent(o.total_paid_amount))return false;
-  const t=o.transactions;
-  if(t!=null&&(typeof t!=="object"||Array.isArray(t)||Object.keys(t).some(k=>!["payments","refunds","chargebacks"].includes(k))))return false;
-  const ps=t?.payments??[];
-  return Array.isArray(ps)&&ps.length<=50&&ps.every(p=>p&&["failed","canceled","expired"].includes(p.status)&&zeroOrAbsent(p.paid_amount)&&zeroOrAbsent(p.confirmed_amount))&&
-    [o.refunds,o.chargebacks,t?.refunds,t?.chargebacks,...ps.flatMap(p=>[p?.refunds,p?.chargebacks])].every(noEntries);
-}
-function approval(o,s){
-  if(!matches(o,s)||o.status!=="processed"||
-    ![null,undefined,"","accredited"].includes(o.status_detail))return null;
-  const ps=o.transactions?.payments;
-  if(!Array.isArray(ps)||ps.length<1||ps.length>50)return null;
-  const credited=ps.filter(p=>p?.status==="processed"&&p?.status_detail==="accredited");
-  if(credited.length!==1)return null;
-  const p=credited[0],paid=cents(p.paid_amount),totalPaid=cents(o.total_paid_amount);
-  const inst=p.payment_method?.installments??null,credit=p.payment_method?.type==="credit_card";
-  if(!realPayment(p.id)||!ps.every(t=>t===p||t?.status==="failed"&&zeroOrAbsent(t.paid_amount)&&zeroOrAbsent(t.confirmed_amount))||
-    ![o.refunds,o.chargebacks,o.transactions?.refunds,o.transactions?.chargebacks,...ps.flatMap(t=>[t.refunds,t.chargebacks])].every(noEntries)||
-    cents(p.amount)!==s.total_centavos||paid===null||paid<s.total_centavos||
-    (inst!==null&&(!Number.isInteger(inst)||inst<1||inst>120))||
-    (paid>s.total_centavos&&!(credit&&Number.isInteger(inst)&&inst>=2&&inst<=12))||
-    !(totalPaid===paid||o.total_paid_amount==null&&paid===s.total_centavos)||
-    !(p.confirmed_amount==null||cents(p.confirmed_amount)===s.total_centavos||cents(p.confirmed_amount)===paid))return null;
-  return {p_pago_id:p.id,p_importe_centavos:s.total_centavos,p_pagado_cliente_centavos:paid,p_mensualidades:inst,p_tarjeta_credito:credit};
-}
 
-const refundId=x=>typeof x==="string"&&/^REF[A-Z0-9]{1,80}$/.test(x)&&!x.startsWith("REFTST");
-function confirmed(o,q){
- const p=o?.transactions?.payments,rs=o?.transactions?.refunds;
- if(!matches(o,{...q,total_centavos:q.importe_centavos})||
- !(o.status==="refunded"||o.status==="processed"&&o.status_detail==="refunded")||
- !Array.isArray(p)||p.length<1||p.length>50||new Set(p.map(x=>x?.id)).size!==p.length||
- !p.every(x=>realPayment(x?.id))||!Array.isArray(rs)||rs.length!==1||
- ![o.refunds,o.chargebacks,o.transactions?.chargebacks,...p.flatMap(x=>[x.refunds,x.chargebacks])].every(noEntries))return null;
- const paid=p.find(x=>x.id===q.pago_id),r=rs[0];
- if(!paid||cents(paid.amount)!==q.importe_centavos||!p.every(x=>x===paid||x.status==="failed"&&zeroOrAbsent(x.paid_amount)&&zeroOrAbsent(x.confirmed_amount))||
- !refundId(r?.id)||r.status!=="processed"||r.transaction_id!==q.pago_id||cents(r.amount)!==q.importe_centavos)return null;
- return r.id;
+const refOK=x=>typeof x==="string"&&/^REF[A-Z0-9]{1,80}$/.test(x)&&!x.startsWith("REFTST");
+const empty=noEntries;
+function validate(o,q,after){
+ const ps=o?.transactions?.payments,rs=o?.transactions?.refunds??[];
+ if(!matches(o,{...q,total_centavos:q.precio_original_centavos})||!Array.isArray(ps)||ps.length<1||ps.length>50||new Set(ps.map(x=>x?.id)).size!==ps.length||!ps.every(x=>realPayment(x?.id))||
+ !Array.isArray(rs)||new Set(rs.map(r=>r?.id)).size!==rs.length||
+ ![o.refunds,o.chargebacks,o.transactions?.chargebacks,...ps.flatMap(x=>[x.refunds,x.chargebacks])].every(empty))return null;
+ const p=ps.find(x=>x.id===q.pago_id);
+ if(!p||cents(p.amount)!==q.precio_original_centavos||!ps.every(x=>x===p||x.status==="failed"&&zeroOrAbsent(x.paid_amount)&&zeroOrAbsent(x.confirmed_amount)))return null;
+ const prev=q.previos;
+ if(rs.length!==prev.length+(after?1:0)||!prev.every(x=>rs.some(r=>r.id===x.referencia&&r.transaction_id===p.id&&r.status==="processed"&&cents(r.amount)===x.importe)))return null;
+ const sum=q.devuelto_previo_centavos+(after?q.importe_centavos:0);
+ const fully=sum===q.precio_original_centavos;
+ if(fully){if(!(o.status==="refunded"||o.status==="processed"&&o.status_detail==="refunded"))return null;}
+ else if(o.status!=="processed"||!(sum>0?o.status_detail==="partially_refunded":[null,undefined,"","accredited"].includes(o.status_detail)))return null;
+ if(!after){
+  const paid=cents(p.paid_amount);
+  const m=p.payment_method?.installments??null;
+  if(p.status!=="processed"||!(sum>0?p.status_detail==="partially_refunded":p.status_detail==="accredited")||
+   paid!==q.pagado_cliente_centavos||m!==q.mensualidades||(paid>q.precio_original_centavos&&!(p.payment_method?.type==="credit_card"&&Number.isInteger(m)&&m>=2&&m<=12))||
+   !(cents(o.total_paid_amount)===paid||o.total_paid_amount==null&&paid===q.precio_original_centavos))return null;
+  return {payment:p,multiple:ps.length>1};
+ }
+ const r=rs.find(x=>!prev.some(k=>k.referencia===x.id)),amt=cents(r?.amount);
+ if(!refOK(r?.id)||r.status!=="processed"||r.transaction_id!==p.id||!(amt===q.importe_centavos||(q.importe_centavos===q.precio_original_centavos&&prev.length===0&&amt===q.pagado_cliente_centavos)))return null;
+ return {id:r.id,amount:amt};
 }
 Deno.serve(async request=>{
  if(request.method!=="POST")return fail(405,"Método no permitido.");
@@ -79,23 +67,49 @@ Deno.serve(async request=>{
   const raw=await request.text();if(raw.length>1024)return fail(400,"Solicitud inválida.");
   const b=JSON.parse(raw);if(!b||Object.keys(b).length!==2||!UUID.test(b.id)||!["consultar","iniciar"].includes(b.accion))return fail(400,"Solicitud inválida.");
   const rpc=async(n,body)=>{const r=await fetch(PROJECT+"/rest/v1/rpc/"+n,{method:"POST",headers:{apikey:key,"Content-Type":"application/json"},body:JSON.stringify(body),redirect:"error",signal:AbortSignal.timeout(8000)});if(!r.ok)throw Error("RPC");const d=await r.json();if(d?.ok!==true||d.ambiente!=="produccion")throw Error("RPC");return d;};
-  const q=await rpc("hila_reembolso_datos_prod",{p_id:b.id,p_reclamar:false});
-  if(q.id!==b.id||!realOrder(q.orden_id)||!realPayment(q.pago_id)||!/^hila-prod-[0-9a-f-]{36}$/.test(q.referencia_externa)||!Number.isSafeInteger(q.importe_centavos)||q.importe_centavos<=0)return fail(409,"Caso inválido.");
-  const out=estado=>json(200,{ok:true,ambiente:"produccion",estado,importe_centavos:q.importe_centavos});
-  if(q.estado==="confirmado")return out("confirmado");
+  const q=await rpc("hila_cancelacion_datos_prod",{p_id:b.id,p_reclamar:false});
+  if(q.id!==b.id||!realOrder(q.orden_id)||!realPayment(q.pago_id)||!/^hila-prod-[0-9a-f-]{36}$/.test(q.referencia_externa)||
+  ![q.importe_centavos,q.precio_original_centavos,q.pagado_cliente_centavos,q.devuelto_previo_centavos].every(Number.isSafeInteger)||q.importe_centavos<0||q.precio_original_centavos<=0||q.pagado_cliente_centavos<q.precio_original_centavos||q.devuelto_previo_centavos<0||q.devuelto_previo_centavos+q.importe_centavos>q.precio_original_centavos||!Array.isArray(q.previos)||!q.previos.every(x=>refOK(x.referencia)&&Number.isSafeInteger(x.importe)&&x.importe>0))return fail(409,"Caso inválido.");
+  const out=(estado,extra={})=>json(200,{ok:true,ambiente:"produccion",estado,importe_centavos:q.importe_centavos,pagado_cliente_centavos:q.pagado_cliente_centavos,mensualidades:q.mensualidades,...extra});
+  const notify=async()=>{
+   let state=q.correo_estado;
+   try{
+    const rk=Deno.env.get("RESEND_PROD_API_KEY")||"";
+    if(Deno.env.get("HILA_PROD_EMAILS_READY")!=="true"||!/^re_[A-Za-z0-9_-]{10,}$/.test(rk))return state;
+    const mail=await rpc("hila_cancelacion_correo_prod",{p_id:b.id,p_accion:"reclamar",p_proveedor:null});
+    state=mail.correo_estado;if(mail.enviar!==true)return state;
+    const mx=n=>new Intl.NumberFormat("es-MX",{style:"currency",currency:"MXN"}).format(n/100);
+    let id=null;
+    try{
+     const rr=await fetch("https://api.resend.com/emails",{method:"POST",headers:{Authorization:"Bearer "+rk,"Content-Type":"application/json","Idempotency-Key":"hila-cancel-"+b.id},body:JSON.stringify({from:"HILA · Sal a vivirlo <aventuras@hilasav.mx>",to:[mail.destinatario],subject:"HILA · Tu cancelación fue confirmada",text:"Tu cancelación ha sido procesada.\nOrden: "+mail.orden_id+"\nLugares cancelados: "+mail.lugares+"\nImporte de devolución HILA: "+mx(mail.importe_centavos)+" MXN.\n"+(mail.importe_centavos>0?"Mercado Pago confirmó la devolución por "+mx(mail.importe_mp_centavos)+" MXN. Su acreditación depende del medio de pago y del emisor.":"No corresponde devolución de dinero según la política aplicable.")+"\nSi tienes dudas, contacta a HILA.\nSal a vivirlo."}),redirect:"error",signal:AbortSignal.timeout(7000)});
+     if(rr.ok){const m=await rr.json();if(typeof m.id==="string")id=m.id;}
+    }catch{}
+    const fin=await rpc("hila_cancelacion_correo_prod",{p_id:b.id,p_accion:"finalizar",p_proveedor:id});state=fin.correo_estado;
+   }catch{}
+   return state;
+  };
+  if(q.estado==="aplicado")return out("aplicado",{correo_estado:await notify()});
   const url=MP+"/v1/orders/"+encodeURIComponent(q.orden_id);
   const get=async()=>{const r=await fetch(url,{headers:{Authorization:"Bearer "+token},redirect:"error",signal:AbortSignal.timeout(7000)});if(r.status!==200)throw Error("MP");return r.json();};
-  const apply=async(o)=>{const ref=confirmed(o,q);if(!ref)return out("revision");await rpc("hila_reembolso_aplicar_prod",{p_id:b.id,p_ref:ref,p_importe:q.importe_centavos});return out("confirmado");};
+  const apply=async(o)=>{
+   const proof=q.importe_centavos===0?(validate(o,q,false)?{id:null,amount:0}:null):validate(o,q,true);
+   if(!proof)return out("revision");
+   await rpc("hila_cancelacion_aplicar_prod",{p_id:b.id,p_ref:proof.id,p_importe_mp:proof.amount});
+   return out("aplicado",{correo_estado:await notify(),importe_mp_centavos:proof.amount});
+  };
   const o=await get();
   if(q.estado==="solicitado")return await apply(o);
   if(q.estado!=="preparado")return fail(409,"Caso no disponible.");
-  const a=approval(o,{...q,total_centavos:q.importe_centavos});
-  if(!a||a.p_pago_id!==q.pago_id||a.p_pagado_cliente_centavos!==q.importe_centavos)return fail(409,"Mercado Pago no coincide con la compra acreditada sin financiación. No se solicitó una devolución.");
+  const pre=validate(o,q,false);
+  if(!pre)return fail(409,"Mercado Pago no coincide con la compra o historial. No se envió dinero.");
   if(b.accion==="consultar")return out("preparado");
-  if(Deno.env.get("HILA_PROD_REFUNDS_READY")!=="true")return fail(503,"Reembolsos aún deshabilitados en la función.");
-  const claim=await rpc("hila_reembolso_datos_prod",{p_id:b.id,p_reclamar:true});
+  if(Deno.env.get("HILA_PROD_REFUNDS_READY")!=="true")return fail(503,"Cancelaciones no habilitadas en la función.");
+  const claim=await rpc("hila_cancelacion_datos_prod",{p_id:b.id,p_reclamar:true});
   if(claim.enviar!==true||claim.estado!=="solicitado"||claim.id!==q.id||claim.orden_id!==q.orden_id||claim.pago_id!==q.pago_id||claim.importe_centavos!==q.importe_centavos)return out("revision");
-  try{await fetch(url+"/refund",{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json","X-Idempotency-Key":b.id},body:o.transactions.payments.length===1?"{}":JSON.stringify({transactions:[{id:q.pago_id}]}),redirect:"error",signal:AbortSignal.timeout(9000)});}catch{}
+  if(q.importe_centavos===0)return await apply(o);
+  const full=q.importe_centavos===q.precio_original_centavos&&q.previos.length===0;
+  const body=full&&!pre.multiple?"{}":JSON.stringify({transactions:[{id:q.pago_id,...(!full?{amount:(q.importe_centavos/100).toFixed(2)}:{})}]});
+  try{await fetch(url+"/refund",{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json","X-Idempotency-Key":b.id},body,redirect:"error",signal:AbortSignal.timeout(9000)});}catch{}
   try{return await apply(await get());}catch{return out("revision");}
- }catch{return fail(502,"No se pudo verificar el reembolso. Si se inició, consulta su estado; no hagas otra devolución por fuera.");}
+ }catch{return fail(502,"No se pudo verificar la cancelación. Consulta el estado antes de realizar otra devolución.");}
 });

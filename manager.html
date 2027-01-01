@@ -447,8 +447,8 @@ function closeSheet(){selected='';$('sheet').hidden=true;$('ficha').replaceChild
 function clear(){$('email-check-status').hidden=true;$('email-check-status').textContent='';$('email-test').hidden=true;const mpStatus=$('mp-check-status');if(mpStatus){mpStatus.hidden=true;mpStatus.textContent='';}generation++;closeReport();token='';rows=[];clearCatalog();closeSheet();closeCancel();refundFeedback.clear();refundCheckRequired.clear();$('reservations').replaceChildren();$('search').value='';summaryMode='all';summaryExpanded.clear();$('summary-sort').value='recent';$('dashboard').hidden=true;$('login').hidden=false;$('password').value='';}
 function error(e){if(e.status===401||e.status===403){clear();$('login-error').textContent=e.message;}else $('status').textContent=e.message;}
 let summaryMode='all',summaryExpanded=new Set(),cancelacionesHabilitadas=false;
-const summaryActive=r=>r.estado!=='reembolsada';
-const summaryPartial=r=>summaryActive(r)&&Number(r.reembolso_parcial_centavos)>0;
+const summaryActive=r=>r.estado==='pagada';
+const summaryPartial=r=>summaryActive(r)&&(Number(r.reembolso_parcial_centavos)>0||summaryPeople(r).some(p=>p.estado==='cancelado'||p.salidas_canceladas?.length));
 const summaryPeople=r=>Array.isArray(r.participantes)?r.participantes:[];
 const summaryActiveCount=r=>summaryActive(r)?Math.max(0,Number(r.cantidad_activa??r.cantidad)||0):0;
 const summaryDone=r=>summaryActive(r)?Math.min(summaryActiveCount(r),summaryPeople(r).filter(p=>p.estado==='completado').length):0;
@@ -598,16 +598,16 @@ function draw(){
   organizer.append(userIcon(),el('span','','Organizador'),el('strong','',r.nombre_organizador||'Por registrar'));
   const ref=el('div','pkg-ref');ref.append(packageCopy(r.id,'Copiar ID de reserva'));
   identity.append(order,organizer,ref);
-  meta.append(el('span','ops-badge '+(refunded?'refunded':partial?'partial':'active'),refunded?'Reembolsada':partial?'Reembolso parcial':'Activa'),el('small','',r.pagada_en?new Intl.DateTimeFormat('es-MX',{dateStyle:'medium',timeZone:'America/Mexico_City'}).format(new Date(r.pagada_en)):''));
+  meta.append(el('span','ops-badge '+(refunded?'refunded':partial?'partial':'active'),refunded?(r.estado==='reembolsada'?'Reembolsada':'Cancelada'):partial?'Cancelación parcial':'Activa'),el('small','',r.pagada_en?new Intl.DateTimeFormat('es-MX',{dateStyle:'medium',timeZone:'America/Mexico_City'}).format(new Date(r.pagada_en)):''));
   head.append(identity,meta);
   const rosters=summaryTripRoster(r),trips=el('div','pkg-trips');main.append(el('span','ops-mobile-label','Experiencias'),trips);
   r.experiencias.forEach((x,i)=>{const trip=el('div','pkg-trip'),left=el('div','pkg-trip-main'),n=packageTripCount(r,x,i,rosters),countChip=el('span','pkg-trip-count '+(n===0?'empty':n===null?'unknown':''));
    countChip.append(userIcon(),el('span','',n===null?'Ver asistencia':n===1?'1 persona':n+' personas'));left.append(el('h4','ops-experience-title',x.nombre),el('p','ops-experience-meta',mxDate(x.fecha)));trip.append(left,countChip);trips.append(trip);});
-  const finance=el('div','ops-finance');finance.append(el('span','ops-mobile-label','Importe HILA'),el('strong','ops-money-main'+(refunded?' refunded':''),mxMoney(refunded?0:r.total_centavos-(partial?r.reembolso_parcial_centavos:0))));
-  if(refunded||partial){finance.append(el('span','ops-money-sub','Original: '+mxMoney(r.total_centavos)),el('span','ops-money-sub recovered','Devuelto HILA: '+mxMoney(refunded?r.total_centavos:r.reembolso_parcial_centavos)));}
+  const finance=el('div','ops-finance');finance.append(el('span','ops-mobile-label','Importe HILA'),el('strong','ops-money-main'+(refunded?' refunded':''),mxMoney(Math.max(0,r.total_centavos-(r.estado==='reembolsada'?r.total_centavos:Number(r.reembolso_parcial_centavos)||0)))));
+  if(refunded||partial){finance.append(el('span','ops-money-sub','Original: '+mxMoney(r.total_centavos)),el('span','ops-money-sub recovered','Devuelto HILA: '+mxMoney(r.estado==='reembolsada'?r.total_centavos:Number(r.reembolso_parcial_centavos)||0)));}
   const reg=el('div','ops-reg');reg.append(el('span','ops-mobile-label','Registros'));
   if(refunded){reg.append(el('span','ops-money-sub','No aplica'));}else{const numbers=el('div','ops-row-progress');numbers.append(el('span','',done+' / '+count),el('span','',percent+'%'));const track=el('div','ops-row-progress-track'),fill=el('div');fill.style.width=percent+'%';track.append(fill);reg.append(numbers,track,el('span','ops-money-sub',pending?pending+' pendiente(s)':'Registros completos'));}
-  const actions=el('div','ops-row-actions'),cancel=makeAction(refunded?'Ver historial':'Gestionar cancelación',()=>openProdRefund(r,cancel));cancel.classList.add(refunded?'ops-history':'secondary');cancel.disabled=!cancelacionesHabilitadas&&!refunded;if(cancel.disabled)cancel.title='Cancelaciones de producción en preparación';
+  const actions=el('div','ops-row-actions'),cancel=makeAction(refunded?'Ver historial':'Gestionar cancelación',()=>openProdRefund(r,cancel));cancel.classList.add(refunded?'ops-history':'secondary');cancel.disabled=!cancelacionesHabilitadas;if(cancel.disabled)cancel.title='Cancelaciones de producción en preparación';
   const detail=el('section','ops-participants');detail.id='ops-participantes-'+r.id;detail.hidden=!summaryExpanded.has(r.id);
   const attendance=el('div','attendance-host'),toggle=makeAction(detail.hidden?'Ver asistencia ↓':'Ocultar asistencia ↑',()=>{detail.hidden=!detail.hidden;toggle.textContent=detail.hidden?'Ver asistencia ↓':'Ocultar asistencia ↑';toggle.setAttribute('aria-expanded',String(!detail.hidden));if(detail.hidden)summaryExpanded.delete(r.id);else{summaryExpanded.add(r.id);loadAttendance(attendance,r.id);}},true);
   toggle.classList.add('primary');toggle.setAttribute('aria-expanded',String(!detail.hidden));toggle.setAttribute('aria-controls',detail.id);
@@ -868,26 +868,75 @@ function closeCancel(){cancelSeq++;cancelBusy=false;$('cancel-sheet').hidden=tru
 function cancelError(e,seq){if(seq!==cancelSeq)return;if(e.status===401||e.status===403)error(e);else $('cancel-status').textContent=e.message;}
 async function openProdRefund(r,btn){
  closeCancel();cancelOpener=btn;$('cancel-sheet').hidden=false;$('cancel-close').focus();
- const title=$('cancel-title');title.textContent='Reembolso total';
- const pill=$('cancel-sheet').querySelector('.qa-pill');if(pill)pill.textContent='Producción · Dinero real';
- const seq=++cancelSeq,content=$('cancel-content'),status=$('cancel-status');
- content.append(el('h3','','Orden '+r.orden_id),el('p','base-info','Importe original: '+mxMoney(r.total_centavos)),el('p','base-info','Solo devolución total de reservas sin financiación adicional. Al confirmarse en Mercado Pago se recuperarán los lugares. La reserva conservará su historial.'));
- const controls=el('div','head-actions');content.append(controls);
- const call=async(operacion)=>{
-  if(cancelBusy||seq!==cancelSeq)return;
-  if(operacion==='iniciar'&&!confirm('CONFIRMAR REEMBOLSO REAL de '+mxMoney(r.total_centavos)+' a la forma de pago original. Se cancelarán todos los lugares cuando Mercado Pago confirme. ¿Continuar?'))return;
-  cancelBusy=true;controls.querySelectorAll('button').forEach(x=>x.disabled=true);status.textContent='Verificando con el sistema…';
-  try{
-   const d=await api({accion:'reembolso_total',reserva_id:r.id,importe_centavos:r.total_centavos,operacion});
-   if(seq!==cancelSeq)return;controls.replaceChildren();
-   if(d.estado==='confirmado'){status.textContent='Reembolso confirmado. Reserva cancelada e inventario actualizado.';await refresh();}
-   else if(d.estado==='revision'){status.textContent='Devolución en revisión. Los cupos siguen reservados. Consulta el estado; no vuelvas a devolver el dinero por fuera.';controls.append(makeAction('Consultar estado',()=>call('consultar')));}
-   else if(['elegible','preparado'].includes(d.estado)){status.textContent='Reserva elegible para devolución total. No se ha realizado el reembolso.';controls.append(makeAction('Confirmar reembolso total',()=>call('iniciar'),true),makeAction('Consultar estado',()=>call('consultar')));}
-   else status.textContent='Estado no reconocido. Consulta antes de continuar.';
-  }catch(e){if(seq===cancelSeq){cancelError(e,seq);controls.replaceChildren(makeAction('Consultar estado',()=>call('consultar')));}}
-  finally{if(seq===cancelSeq){cancelBusy=false;controls.querySelectorAll('button').forEach(x=>x.disabled=false);}}
- };
- await call('consultar');
+ $('cancel-title').textContent='Gestionar cancelación';const pill=$('cancel-sheet').querySelector('.qa-pill');if(pill)pill.textContent='Producción · Dinero real';
+ const seq=++cancelSeq,root=$('cancel-content'),status=$('cancel-status');status.textContent='Consultando reserva…';
+ const rebuild=async()=>{if(seq===cancelSeq)await openProdRefund(r,btn);};
+ try{
+  const d=await api({accion:'cancelacion_contexto_prod',reserva_id:r.id});if(seq!==cancelSeq)return;
+  status.textContent='';root.append(el('h3','','Orden '+d.orden_id));
+  const fin=el('div','cancel-summary');
+  function detail(label,value){const row=el('div','cancel-total');row.append(el('span','',label),el('strong','',typeof value==='number'?mxMoney(value):value));fin.append(row);}
+  detail('Precio original HILA',d.total_centavos);detail('Total financiado / pagado a Mercado Pago',d.pagado_cliente_centavos);if(d.mensualidades>1)detail('Mensualidades',String(d.mensualidades));detail('Devuelto por HILA',d.devuelto_centavos);detail('Importe HILA después de devoluciones',d.saldo_hila_centavos);root.append(fin,attendanceCard(d,summaryPeople(r)));
+  const cases=Array.isArray(d.casos)?d.casos:[],pending=cases.find(c=>['preparado','solicitado'].includes(c.estado_caso));
+  const action=async(c,operacion)=>{
+   if(cancelBusy||seq!==cancelSeq)return;
+   if(operacion==='iniciar'&&!confirm(c.reembolso.importe_centavos>0?'Confirmar devolución REAL de '+mxMoney(c.reembolso.importe_centavos)+' según la política. ¿Continuar?':'Confirmar cancelación sin reembolso y liberar los lugares seleccionados. ¿Continuar?'))return;
+   cancelBusy=true;status.textContent='Verificando la operación…';
+   try{const x=await api({accion:'cancelacion_caso_prod',id:c.id,operacion});if(seq!==cancelSeq)return;await refresh();await rebuild();if(x.estado==='revision')$('cancel-status').textContent='Mercado Pago aún no confirmó. Consulta el estado; no envíes otra devolución.';else if(x.estado==='aplicado')$('cancel-status').textContent='Cancelación aplicada. Correo: '+(x.correo_estado==='aceptado'?'aceptado por Resend':x.correo_estado||'pendiente');}
+   catch(e){cancelError(e,seq);}finally{if(seq===cancelSeq)cancelBusy=false;}
+  };
+  if(!pending&&d.estado_reserva==='pagada'){
+   const form=el('div','cancel-form'),layout=el('div','cancel-layout'),preview=el('aside','cancel-preview'),result=el('div');
+   form.append(el('h3','','Selecciona los lugares que deseas cancelar'));
+   const field=(label,items)=>{const fs=el('fieldset');fs.append(el('legend','',label));const list=[];for(const it of items){const l=el('label','choice'),c=el('input');c.type='checkbox';c.value=it.value;c.checked=!!it.checked;l.append(c,el('span','',it.label));fs.append(l);list.push(c);}form.append(fs);return list;};
+   const activeIn=(p,s)=>p.estado!=='cancelado'&&!p.salidas_canceladas?.includes(s);
+   const trips=d.salidas.filter(t=>d.participantes.some(p=>activeIn(p,t.id)));
+   const sal=field('Experiencias',trips.map((t,i)=>({value:t.id,label:t.nombre+' · '+mxDate(t.fecha),checked:i===0})));
+   const num=field('Participantes',d.participantes.filter(p=>p.estado!=='cancelado').map(p=>({value:String(p.numero),label:p.nombre_completo||'Participante '+p.numero,checked:true})));
+   const makeField=(label,input)=>{const l=el('label','',label);l.append(input);form.append(l);return l;};
+   const motive=el('select');for(const [v,t] of Object.entries(motiveLabel)){const o=el('option','',t);o.value=v;motive.append(o);}makeField('Motivo',motive);
+   const solution=el('select');for(const [v,t] of [['reembolso','Reembolso al medio original'],['saldo','Saldo HILA (solo estimación)']]){const o=el('option','',t);o.value=v;solution.append(o);}makeField('Solución',solution);
+   const date=el('input');date.type='date';date.min=d.fecha_pago;date.max=d.hoy;date.value=d.hoy;makeField('Fecha del aviso',date);
+   const fee=el('input');fee.type='number';fee.min='0';fee.max=String(d.total_centavos/100);fee.step='0.01';fee.placeholder='Importe exacto MXN';
+   const feeLabel=makeField('Comisión original comprobada (MXN)',fee),evidence=el('input');evidence.maxLength=150;evidence.placeholder='Referencia del cobro / comprobante';const evLabel=makeField('Referencia de la comisión',evidence);
+   if(d.comision_registrada){fee.value=(d.comision_registrada.importe_centavos/100).toFixed(2);evidence.value=d.comision_registrada.evidencia;fee.readOnly=true;evidence.readOnly=true;}
+   const feeNote=el('p','notice','No uses 4% fijo. Consulta el detalle del cobro en Mercado Pago e indica la comisión aplicable verificada. Registra 0 solo si comprobaste que no corresponde.');form.append(feeNote);
+   form.append(el('p','notice','Saldo HILA: el canje de créditos todavía requiere habilitación; no se emitirán saldos desde este módulo.'));
+   const params=()=>({reserva_id:r.id,salidas:sal.filter(x=>x.checked).map(x=>x.value),numeros:num.filter(x=>x.checked).map(x=>Number(x.value)),motivo:motive.value,solucion:solution.value,fecha_aviso:date.value,comision:feeLabel.hidden||!fee.value?null:Math.round(Number(fee.value)*100),evidencia:feeLabel.hidden||!evidence.value.trim()?null:evidence.value.trim()});
+   function sync(){
+    const selected=sal.filter(x=>x.checked).map(x=>x.value);
+    for(const c of num){const p=d.participantes.find(x=>x.numero===Number(c.value)),allowed=selected.length>0&&selected.every(s=>activeIn(p,s));if(!allowed)c.checked=false;else if(motive.value!=='cliente')c.checked=true;c.disabled=!allowed||motive.value!=='cliente';}
+    if(motive.value!=='cliente')solution.value='reembolso';solution.disabled=motive.value!=='cliente';
+    const applies=solution.value==='reembolso'&&motive.value==='cliente'&&trips.some(t=>selected.includes(t.id)&&(Date.parse(t.fecha)-Date.parse(date.value))/86400000>=15);feeLabel.hidden=evLabel.hidden=feeNote.hidden=!applies;result.replaceChildren();
+   }
+   const cal=makeAction('Calcular cancelación',async()=>{
+    if(cancelBusy)return;const b=params();if(!b.salidas.length||!b.numeros.length||!date.checkValidity()){status.textContent='Selecciona experiencia, participantes y fecha válida.';return;}
+    cancelBusy=true;cal.disabled=true;status.textContent='Calculando…';
+    try{
+     const q=await api({accion:'cancelacion_cotizar_prod',...b});if(seq!==cancelSeq)return;if(JSON.stringify(params())!==JSON.stringify(b)){status.textContent='La selección cambió; vuelve a calcular.';return;}
+     status.textContent='';const box=el('div','cancel-summary'),dl=el('dl');
+     for(const [l,n] of [['Importe pagado afectado',q.importe_afectado_centavos],['Según política',q.base_centavos],['Ajuste de descuento',-q.ajuste_descuento_centavos],['Comisión aplicable',-q.comision_centavos],['Penalización por fecha',q.penalizacion_centavos]])dl.append(el('dt','',l),el('dd','',mxMoney(n)));
+     const amount=el('div','cancel-total');amount.append(el('span','',b.solucion==='saldo'?'Saldo HILA estimado':'Devolución HILA'),el('strong','',mxMoney(q.total_estimado_centavos)));box.append(amount,dl,el('p','notice',q.lugares_afectados+' lugar(es) · La financiación se concilia por separado con Mercado Pago.'));
+     if(b.solucion==='saldo'){box.append(el('p','notice','Estimación de saldo válida para la política, pero todavía no se puede emitir ni canjear desde HILA Manager. No se modificará la reserva.'));result.replaceChildren(box);return;}
+     const id=crypto.randomUUID(),confirmBtn=makeAction(q.total_estimado_centavos>0?'Confirmar cancelación y devolución':'Confirmar cancelación sin devolución',async()=>{
+      if(cancelBusy||seq!==cancelSeq||JSON.stringify(params())!==JSON.stringify(b))return;
+      if(!confirm(q.total_estimado_centavos>0?'Confirmar devolución REAL de '+mxMoney(q.total_estimado_centavos)+' según la política. ¿Continuar?':'Cancelar los lugares seleccionados sin devolver dinero. ¿Continuar?'))return;
+      cancelBusy=true;confirmBtn.disabled=true;status.textContent='Guardando y verificando cancelación…';
+      try{await api({accion:'cancelacion_guardar_prod',...b,id,total_esperado:q.total_estimado_centavos,fecha_calculo:q.fecha_calculo});const x=await api({accion:'cancelacion_caso_prod',id,operacion:'iniciar'});if(seq!==cancelSeq)return;await refresh();await rebuild();$('cancel-status').textContent=x.estado==='aplicado'?'Cancelación aplicada. Correo: '+(x.correo_estado==='aceptado'?'aceptado por Resend':x.correo_estado||'pendiente'):'Caso pendiente de conciliación. Consulta el estado; no envíes otra devolución.';}
+      catch(e){cancelError(e,seq);if(seq===cancelSeq){result.append(makeAction('Actualizar estado',rebuild));}}
+      finally{if(seq===cancelSeq){cancelBusy=false;confirmBtn.disabled=true;}}
+     },true);box.append(confirmBtn);result.replaceChildren(box);
+    }catch(e){cancelError(e,seq);}finally{if(seq===cancelSeq){cancelBusy=false;cal.disabled=false;}}
+   },true);preview.append(el('h3','','Importe a devolver'),cal,result);layout.append(form,preview);root.append(layout);form.addEventListener('input',sync);form.addEventListener('change',sync);sync();
+  }else if(pending){root.append(el('p','catalog-note','Existe una cancelación pendiente. Resuélvela antes de iniciar otra.'));}
+  if(cases.length){const history=el('section','cancel-history');history.append(el('h3','','Historial de cancelaciones'));
+   for(const c of cases){const box=el('div','cancel-case'),l=c.reembolso;box.append(el('h3','',motiveLabel[c.solicitud.motivo]||'Cancelación'),el('p','notice','Folio '+c.id.slice(0,8)+' · '+c.estimacion.lugares_afectados+' lugar(es) · '+mxDate(c.solicitud.fecha_aviso)),el('strong','',mxMoney(l.importe_centavos)),el('p','notice',c.estado_caso==='aplicado'?'Aplicada · Correo: '+l.correo_estado:c.estado_caso==='solicitado'?'En revisión de Mercado Pago':c.estado_caso==='descartado'?'Descartada':'Preparada sin enviar dinero'));
+    if(c.estado_caso==='preparado')box.append(makeAction('Confirmar operación',()=>action(c,'iniciar'),true),makeAction('Descartar',()=>action(c,'descartar')));
+    if(c.estado_caso==='solicitado'||c.estado_caso==='aplicado')box.append(makeAction('Consultar estado',()=>action(c,'consultar')));
+    history.append(box);
+   }root.append(history);
+  }
+ }catch(e){cancelError(e,seq);}
 }
 async function openCancel(id,btn){closeCancel();cancelOpener=btn;$('cancel-sheet').hidden=false;$('cancel-close').focus();await loadCancel(id);}
 async function loadCancel(id){const seq=++cancelSeq;cancelBusy=false;$('cancel-content').replaceChildren();$('cancel-status').textContent='Consultando reserva…';

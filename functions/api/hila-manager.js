@@ -65,22 +65,35 @@ export async function onRequest({request,env}){
    if(!['clave_configurada','destinatario_prueba_configurado','despacho_habilitado'].every(k=>typeof d[k]==='boolean')||!['pendientes','aceptados','revision'].every(k=>Number.isSafeInteger(d[k])&&d[k]>=0))return fail(502,'Respuesta inválida.');
    return reply(200,{ok:true,clave_configurada:d.clave_configurada,destinatario_prueba_configurado:d.destinatario_prueba_configurado,despacho_habilitado:d.despacho_habilitado,pendientes:d.pendientes,aceptados:d.aceptados,revision:d.revision});
   }
-  if(b.accion==='reembolso_total'){
-   const keys=['accion','reserva_id','importe_centavos','operacion'];
-   if(Object.keys(b).length!==keys.length||!keys.every(k=>Object.hasOwn(b,k))||!UUID.test(b.reserva_id||'')||!Number.isSafeInteger(b.importe_centavos)||b.importe_centavos<=0||!['consultar','iniciar'].includes(b.operacion))return fail(400,'Revisa los datos del reembolso.');
+  if(['cancelacion_cotizar_prod','cancelacion_guardar_prod'].includes(b.accion)){
+   const save=b.accion==='cancelacion_guardar_prod',date=/^\d{4}-\d{2}-\d{2}$/;
+   const fields=['accion','reserva_id','salidas','numeros','motivo','fecha_aviso','comision','evidencia','solucion',...(save?['id','total_esperado','fecha_calculo']:[])];
+   if(Object.keys(b).length!==fields.length||!fields.every(k=>Object.hasOwn(b,k))||!UUID.test(b.reserva_id||'')||
+    !Array.isArray(b.salidas)||b.salidas.length<1||b.salidas.length>4||!b.salidas.every(s=>typeof s==='string'&&UUID.test(s))||
+    !Array.isArray(b.numeros)||b.numeros.length<1||b.numeros.length>6||!b.numeros.every(n=>Number.isInteger(n)&&n>=1&&n<=6)||
+    !['cliente','hila','clima','cambio_hila'].includes(b.motivo)||!['reembolso','saldo'].includes(b.solucion)||save&&b.solucion!=='reembolso'||!date.test(b.fecha_aviso)||
+    !(b.comision===null||Number.isSafeInteger(b.comision)&&b.comision>=0&&b.comision<=2147483647)||!(b.evidencia===null||typeof b.evidencia==='string'&&b.evidencia.length<=150)||
+    save&&(!UUID.test(b.id||'')||!Number.isSafeInteger(b.total_esperado)||b.total_esperado<0||!date.test(b.fecha_calculo)))return fail(400,'Revisa los datos de cancelación.');
+   const p=await send('/rest/v1/rpc/hila_manager_cancelacion_prod',{p_reserva_id:b.reserva_id,p_salidas:b.salidas,p_numeros:b.numeros,p_motivo:b.motivo,p_fecha:b.fecha_aviso,p_id:save?b.id:null,p_total_esperado:save?b.total_esperado:null,p_fecha_calculo:save?b.fecha_calculo:null,p_comision:b.comision,p_evidencia:b.evidencia,p_solucion:b.solucion},auth);
+   if(!p.ok)return fail(p.status===401?401:p.status===403?403:502,'No se pudo autorizar o calcular la cancelación.');
+   const d=await p.json();if(d?.ok!==true)return fail(409,d?.error||'Cancelación no disponible.');if(d.ambiente!=='produccion')return fail(502,'Respuesta inválida.');
+   return reply(200,d);
+  }
+  if(b.accion==='cancelacion_caso_prod'){
+   if(Object.keys(b).length!==3||!UUID.test(b.id||'')||!['consultar','iniciar','descartar'].includes(b.operacion))return fail(400,'Solicitud inválida.');
+   const p=await send('/rest/v1/rpc/hila_manager_cancelacion_caso_prod',{p_id:b.id,p_accion:b.operacion},auth);
+   if(!p.ok)return fail(p.status===401?401:p.status===403?403:502,'No se pudo autorizar el caso.');
+   const d=await p.json();if(d?.ok!==true)return fail(409,d?.error||'Caso no disponible.');if(d.ambiente!=='produccion'||d.id!==b.id)return fail(502,'Respuesta inválida.');
+   if(d.estado==='descartado')return reply(200,d);
    const shared=env.HILA_PROD_EDGE_KEY||'';if(shared.length<40)return fail(503,'Configuración privada pendiente.');
-   const p=await send('/rest/v1/rpc/hila_manager_reembolso_prod',{p_reserva_id:b.reserva_id,p_importe_centavos:b.importe_centavos,p_accion:b.operacion},auth);
-   if(!p.ok)return fail(p.status===401?401:p.status===403?403:502,'No se pudo autorizar el reembolso.');
-   const d=await p.json();if(d?.ok!==true)return fail(409,d?.error||'Reembolso no disponible.');if(d.ambiente!=='produccion'||d.importe_centavos!==b.importe_centavos)return fail(502,'Respuesta inválida.');
-   if(d.estado==='elegible'||d.estado==='confirmado')return reply(200,d);
-   if(!UUID.test(d.id||'')||!['preparado','solicitado'].includes(d.estado))return fail(502,'Caso inválido.');
-   const e=await send('/functions/v1/hila-reembolsos-prod',{id:d.id,accion:b.operacion},{...base,'x-hila-internal-key':shared},45000);
+   const e=await send('/functions/v1/hila-reembolsos-prod',{id:d.id,accion:b.operacion},{...base,'x-hila-internal-key':shared},55000);
    const v=await e.json();if(!e.ok||v?.ok!==true)return fail(502,v?.error||'No se pudo verificar. Consulta estado antes de repetir.');
-   if(v.ambiente!=='produccion'||v.importe_centavos!==b.importe_centavos||!['preparado','revision','confirmado'].includes(v.estado))return fail(502,'Respuesta inválida.');
+   if(v.ambiente!=='produccion'||v.importe_centavos!==d.importe_centavos||!['preparado','revision','aplicado'].includes(v.estado))return fail(502,'Respuesta inválida.');
    return reply(200,v);
   }
   let path,body;
   if(b.accion==='panel'&&Object.keys(b).length===1){path='/rest/v1/rpc/hila_manager_panel';body={};}
+  else if(b.accion==='cancelacion_contexto_prod'&&Object.keys(b).length===2&&UUID.test(b.reserva_id||'')){path='/rest/v1/rpc/hila_manager_cancelacion_contexto_prod';body={p_reserva_id:b.reserva_id};}
   else if(b.accion==='asistencia'&&Object.keys(b).length===2&&UUID.test(b.reserva_id||'')){path='/rest/v1/rpc/hila_manager_asistencia_prod';body={p_reserva_id:b.reserva_id};}
   else if(['consultar','exportar'].includes(b.accion)&&Object.keys(b).length===2&&UUID.test(b.participante_id||'')){path='/rest/v1/rpc/hila_manager_ficha_prod';body={p_participante_id:b.participante_id,p_accion:b.accion};}
   else if(b.accion==='reporte'){
