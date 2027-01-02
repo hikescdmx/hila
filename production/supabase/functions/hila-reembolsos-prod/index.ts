@@ -78,13 +78,17 @@ function renderCancellation(mail){
  const credit=mail.saldo_nuevo_centavos||0,restored=mail.saldo_restituido_centavos||0,lapsed=mail.saldo_vencido_centavos||0;
  const date=v=>new Intl.DateTimeFormat("es-MX",{dateStyle:"long",timeZone:"America/Mexico_City"}).format(new Date(v));
  const creditLines=[...(credit?[["Nuevo saldo HILA",mx(credit)],["Vigencia",date(mail.saldo_expira_en)],["Código privado",mail.codigo]]:[]),
-  ...(restored?[["Saldo devuelto a tu código anterior",mx(restored)],["Vigencia original",date(mail.saldo_vigencia_original)]]:[]),
+  ...(restored?[["Saldo devuelto a tu código anterior",mx(restored)],["Vigencia original",date(mail.saldo_vigencia_original)],...(mail.codigo_original?[["Tu código HILA original",mail.codigo_original]]:[])]:[]),
   ...(lapsed?[["Saldo original vencido",mx(lapsed)]]:[])];
  const creditNote=[
   ...(credit?["Para utilizar tu nuevo saldo HILA, guarda el código privado de este correo."]:[]),
-  ...(restored?[credit
-   ?"Para el saldo recuperado, utiliza el mismo código privado que recibiste cuando se emitió ese saldo. Su vigencia original no cambia."
-   :"¡Tu saldo está disponible de nuevo! No necesitas un código nuevo: utiliza el mismo código privado que recibiste cuando se emitió este saldo. Su vigencia original no cambia."]:[]),
+  ...(restored?[mail.codigo_original
+   ?(credit
+    ?"Para el saldo recuperado, vuelve a utilizar el código HILA original que aparece arriba. Su vigencia no cambia."
+    :"Recuperaste tu saldo y conservas tu código original. Puedes utilizarlo nuevamente en tu próxima aventura; su vigencia original no cambia.")
+   :(credit
+    ?"Para el saldo recuperado, utiliza el mismo código privado que recibiste cuando se emitió ese saldo. Su vigencia original no cambia."
+    :"No necesitas un código nuevo: utiliza el mismo código privado que recibiste cuando se emitió este saldo. Su vigencia original no cambia.")]:[]),
   ...(credit||restored?["Al reservar en hilasav.mx, usa el mismo correo de tu compra original. Puedes conservar el saldo que no utilices hasta su vencimiento."]:[])
  ].join(" ");
  const subject="HILA · Tu cancelación fue confirmada";
@@ -223,6 +227,18 @@ Deno.serve(async request=>{
       const fin=await rpc("hila_cancelacion_correo_prod",{p_id:b.id,p_accion:"finalizar",p_proveedor:null});return fin.correo_estado;
      }
      mail.codigo=code;
+    }
+    // Only reproduce the original code if the private DB claim verified the
+    // original owner, applied restitution and unexpired source. Verify its
+    // deterministic hash again; on old keys or missing metadata, send the
+    // existing instructions without a code. Never return it to the manager.
+    delete mail.codigo_original;
+    if(mail.saldo_restituido_centavos>0&&typeof mail.saldo_original_cancelacion_id==="string"&&
+     UUID.test(mail.saldo_original_cancelacion_id)&&mail.saldo_original_cancelacion_id!==b.id&&
+     typeof mail.saldo_original_codigo_hash==="string"&&/^[a-f0-9]{64}$/.test(mail.saldo_original_codigo_hash)&&
+     Number.isFinite(Date.parse(mail.saldo_vigencia_original))&&Date.parse(mail.saldo_vigencia_original)>Date.now()){
+     const original=await saldoCode(internal,mail.saldo_original_cancelacion_id);
+     if(secureEqual(await hashCode(original),mail.saldo_original_codigo_hash))mail.codigo_original=original;
     }
 
     let id=null;
