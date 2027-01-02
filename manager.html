@@ -876,7 +876,7 @@ async function openProdRefund(r,btn){
   status.textContent='';root.append(el('h3','','Orden '+d.orden_id));
   const fin=el('div','cancel-summary');
   function detail(label,value){const row=el('div','cancel-total');row.append(el('span','',label),el('strong','',typeof value==='number'?mxMoney(value):value));fin.append(row);}
-  detail('Precio original HILA',d.total_centavos);detail('Total financiado / pagado a Mercado Pago',d.pagado_cliente_centavos);if(d.mensualidades>1)detail('Mensualidades',String(d.mensualidades));detail('Devuelto por HILA',d.devuelto_centavos);detail('Importe HILA después de devoluciones',d.saldo_hila_centavos);root.append(fin,attendanceCard(d,summaryPeople(r)));
+  detail('Precio original HILA',d.total_centavos);if(d.saldo_usado_centavos>0)detail('Pagado con saldo HILA',d.saldo_usado_centavos);detail('Total financiado / pagado a Mercado Pago',d.pagado_cliente_centavos);if(d.mensualidades>1)detail('Mensualidades',String(d.mensualidades));detail('Importe compensado por HILA',d.devuelto_centavos);if(Number.isSafeInteger(d.dinero_devuelto_centavos))detail('Dinero devuelto por Mercado Pago',d.dinero_devuelto_centavos);detail('Importe HILA después de devoluciones',d.saldo_hila_centavos);root.append(fin,attendanceCard(d,summaryPeople(r)));
   const feePanel=el('div','cancel-summary'),feeStatus=el('p','notice',d.comision_automatica?'Comisión verificada: '+mxMoney(d.comision_automatica.importe_centavos):'Consulta la comisión original registrada por Mercado Pago. No realiza devoluciones.');
   feePanel.append(el('h3','','Comisión de Mercado Pago'),feeStatus);
   const feeLookup=makeAction('Consultar comisión en Mercado Pago',async()=>{
@@ -887,11 +887,11 @@ async function openProdRefund(r,btn){
     feeStatus.textContent=f.estado==='pendiente'?'Mercado Pago está preparando el reporte. Consulta de nuevo en unos minutos.':f.estado==='configuracion'?'El reporte no está configurado con los campos necesarios. Puedes capturar la comisión comprobada manualmente.':'El reporte no pudo conciliar la comisión. Verifica el comprobante; no se cambió ningún importe.';
    }catch(e){if(seq===cancelSeq)feeStatus.textContent=e.message;}
    finally{if(seq===cancelSeq){cancelBusy=false;feeLookup.disabled=false;}}
-  });if(!d.comision_automatica)feePanel.append(feeLookup);root.append(feePanel);
+  });if(!d.comision_automatica)feePanel.append(feeLookup);if((d.precio_mp_centavos??d.total_centavos)>0)root.append(feePanel);
   const cases=Array.isArray(d.casos)?d.casos:[],pending=cases.find(c=>['preparado','solicitado'].includes(c.estado_caso));
   const action=async(c,operacion)=>{
    if(cancelBusy||seq!==cancelSeq)return;
-   if(operacion==='iniciar'&&!confirm(c.reembolso.importe_centavos>0?'Confirmar devolución REAL de '+mxMoney(c.reembolso.importe_centavos)+' según la política. ¿Continuar?':'Confirmar cancelación sin reembolso y liberar los lugares seleccionados. ¿Continuar?'))return;
+   if(operacion==='iniciar'&&!confirm(c.solicitud.solucion==='saldo'?'Confirmar emisión de saldo HILA sin devolución externa. ¿Continuar?':c.reembolso.importe_centavos>0?'Confirmar cancelación según el desglose de dinero y saldo. ¿Continuar?':'Confirmar cancelación sin reembolso y liberar los lugares seleccionados. ¿Continuar?'))return;
    cancelBusy=true;status.textContent='Verificando la operación…';
    try{const x=await api({accion:'cancelacion_caso_prod',id:c.id,operacion});if(seq!==cancelSeq)return;await refresh();await rebuild();if(x.estado==='revision')$('cancel-status').textContent='Mercado Pago aún no confirmó. Consulta el estado; no envíes otra devolución.';else if(x.estado==='aplicado')$('cancel-status').textContent='Cancelación aplicada. Correo: '+(x.correo_estado==='aceptado'?'aceptado por Resend':x.correo_estado||'pendiente');}
    catch(e){cancelError(e,seq);}finally{if(seq===cancelSeq)cancelBusy=false;}
@@ -906,19 +906,19 @@ async function openProdRefund(r,btn){
    const num=field('Participantes',d.participantes.filter(p=>p.estado!=='cancelado').map(p=>({value:String(p.numero),label:p.nombre_completo||'Participante '+p.numero,checked:true})));
    const makeField=(label,input)=>{const l=el('label','',label);l.append(input);form.append(l);return l;};
    const motive=el('select');for(const [v,t] of Object.entries(motiveLabel)){const o=el('option','',t);o.value=v;motive.append(o);}makeField('Motivo',motive);
-   const solution=el('select');for(const [v,t] of [['reembolso','Reembolso al medio original'],['saldo','Saldo HILA (solo estimación)']]){const o=el('option','',t);o.value=v;solution.append(o);}makeField('Solución',solution);
+   const solution=el('select');for(const [v,t] of [['reembolso','Reembolso al medio original'],['saldo',d.saldos_habilitados?'Saldo HILA · 6 meses':'Saldo HILA (solo estimación)']]){const o=el('option','',t);o.value=v;solution.append(o);}makeField('Solución',solution);
    const date=el('input');date.type='date';date.min=d.fecha_pago;date.max=d.hoy;date.value=d.hoy;makeField('Fecha del aviso',date);
-   const fee=el('input');fee.type='number';fee.min='0';fee.max=String(d.total_centavos/100);fee.step='0.01';fee.placeholder='Importe exacto MXN';
+   const fee=el('input');fee.type='number';fee.min='0';fee.max=String((d.precio_mp_centavos??d.total_centavos)/100);fee.step='0.01';fee.placeholder='Importe exacto MXN';
    const feeLabel=makeField('Comisión original comprobada (MXN)',fee),evidence=el('input');evidence.maxLength=150;evidence.placeholder='Referencia del cobro / comprobante';const evLabel=makeField('Referencia de la comisión',evidence);
    const verificable=d.comision_registrada||d.comision_automatica;if(verificable){fee.value=(verificable.importe_centavos/100).toFixed(2);evidence.value=verificable.evidencia;fee.readOnly=true;evidence.readOnly=true;}
    const feeNote=el('p','notice','No uses 4% fijo. Consulta el detalle del cobro en Mercado Pago e indica la comisión aplicable verificada. Registra 0 solo si comprobaste que no corresponde.');form.append(feeNote);
-   form.append(el('p','notice','Saldo HILA: el canje de créditos todavía requiere habilitación; no se emitirán saldos desde este módulo.'));
+   form.append(el('p','notice',d.saldos_habilitados?'El saldo se envía al correo del comprador. No se convierte en dinero.':'Saldo HILA: el canje de créditos todavía requiere habilitación; no se emitirán saldos desde este módulo.'));
    const params=()=>({reserva_id:r.id,salidas:sal.filter(x=>x.checked).map(x=>x.value),numeros:num.filter(x=>x.checked).map(x=>Number(x.value)),motivo:motive.value,solucion:solution.value,fecha_aviso:date.value,comision:feeLabel.hidden||!fee.value?null:Math.round(Number(fee.value)*100),evidencia:feeLabel.hidden||!evidence.value.trim()?null:evidence.value.trim()});
    function sync(){
     const selected=sal.filter(x=>x.checked).map(x=>x.value);
     for(const c of num){const p=d.participantes.find(x=>x.numero===Number(c.value)),allowed=selected.length>0&&selected.every(s=>activeIn(p,s));if(!allowed)c.checked=false;else if(motive.value!=='cliente')c.checked=true;c.disabled=!allowed||motive.value!=='cliente';}
     if(motive.value!=='cliente')solution.value='reembolso';solution.disabled=motive.value!=='cliente';
-    const applies=solution.value==='reembolso'&&motive.value==='cliente'&&trips.some(t=>selected.includes(t.id)&&(Date.parse(t.fecha)-Date.parse(date.value))/86400000>=15);feeLabel.hidden=evLabel.hidden=feeNote.hidden=!applies;result.replaceChildren();
+    const applies=(d.precio_mp_centavos??d.total_centavos)>0&&solution.value==='reembolso'&&motive.value==='cliente'&&trips.some(t=>selected.includes(t.id)&&(Date.parse(t.fecha)-Date.parse(date.value))/86400000>=15);feeLabel.hidden=evLabel.hidden=feeNote.hidden=!applies;result.replaceChildren();
    }
    const cal=makeAction('Calcular cancelación',async()=>{
     if(cancelBusy)return;const b=params();if(!b.salidas.length||!b.numeros.length||!date.checkValidity()){status.textContent='Selecciona experiencia, participantes y fecha válida.';return;}
@@ -928,10 +928,15 @@ async function openProdRefund(r,btn){
      status.textContent='';const box=el('div','cancel-summary'),dl=el('dl');
      for(const [l,n] of [['Importe pagado afectado',q.importe_afectado_centavos],['Según política',q.base_centavos],['Ajuste de descuento',-q.ajuste_descuento_centavos],['Comisión aplicable',-q.comision_centavos],['Penalización por fecha',q.penalizacion_centavos]])dl.append(el('dt','',l),el('dd','',mxMoney(n)));
      const amount=el('div','cancel-total');amount.append(el('span','',b.solucion==='saldo'?'Saldo HILA estimado':'Devolución HILA'),el('strong','',mxMoney(q.total_estimado_centavos)));box.append(amount,dl,el('p','notice',q.lugares_afectados+' lugar(es) · La financiación se concilia por separado con Mercado Pago.'));
-     if(b.solucion==='saldo'){box.append(el('p','notice','Estimación de saldo válida para la política, pero todavía no se puede emitir ni canjear desde HILA Manager. No se modificará la reserva.'));result.replaceChildren(box);return;}
-     const id=crypto.randomUUID(),confirmBtn=makeAction(q.total_estimado_centavos>0?'Confirmar cancelación y devolución':'Confirmar cancelación sin devolución',async()=>{
+     if(Number.isSafeInteger(q.reembolso_mp_base_centavos)){
+      for(const [label,value] of [['Dinero a devolver',q.reembolso_mp_base_centavos],['Saldo nuevo',q.saldo_nuevo_centavos],['Saldo restituido al código original',q.saldo_restituido_centavos],['Saldo original vencido',q.saldo_vencido_centavos]]){
+       if(Number.isSafeInteger(value)&&value>0){dl.append(el('dt','',label),el('dd','',mxMoney(value)));}
+      }
+     }
+     if(b.solucion==='saldo'&&!d.saldos_habilitados){box.append(el('p','notice','Estimación de saldo válida para la política, pero todavía no se puede emitir ni canjear desde HILA Manager. No se modificará la reserva.'));result.replaceChildren(box);return;}
+     const id=crypto.randomUUID(),confirmBtn=makeAction(b.solucion==='saldo'?'Confirmar cancelación y emitir saldo':q.total_estimado_centavos>0?'Confirmar cancelación y compensación':'Confirmar cancelación sin devolución',async()=>{
       if(cancelBusy||seq!==cancelSeq||JSON.stringify(params())!==JSON.stringify(b))return;
-      if(!confirm(q.total_estimado_centavos>0?'Confirmar devolución REAL de '+mxMoney(q.total_estimado_centavos)+' según la política. ¿Continuar?':'Cancelar los lugares seleccionados sin devolver dinero. ¿Continuar?'))return;
+      if(!confirm(b.solucion==='saldo'?'Confirmar la cancelación y el saldo HILA según la política, sin devolución externa. ¿Continuar?':q.total_estimado_centavos>0?'Confirmar cancelación según el desglose mostrado de dinero y saldo. ¿Continuar?':'Cancelar los lugares seleccionados sin devolver dinero. ¿Continuar?'))return;
       cancelBusy=true;confirmBtn.disabled=true;status.textContent='Guardando y verificando cancelación…';
       try{await api({accion:'cancelacion_guardar_prod',...b,id,total_esperado:q.total_estimado_centavos,fecha_calculo:q.fecha_calculo});const x=await api({accion:'cancelacion_caso_prod',id,operacion:'iniciar'});if(seq!==cancelSeq)return;await refresh();await rebuild();$('cancel-status').textContent=x.estado==='aplicado'?'Cancelación aplicada. Correo: '+(x.correo_estado==='aceptado'?'aceptado por Resend':x.correo_estado||'pendiente'):'Caso pendiente de conciliación. Consulta el estado; no envíes otra devolución.';}
       catch(e){cancelError(e,seq);if(seq===cancelSeq){result.append(makeAction('Actualizar estado',rebuild));}}
@@ -941,7 +946,8 @@ async function openProdRefund(r,btn){
    },true);preview.append(el('h3','','Importe a devolver'),cal,result);layout.append(form,preview);root.append(layout);form.addEventListener('input',sync);form.addEventListener('change',sync);sync();
   }else if(pending){root.append(el('p','catalog-note','Existe una cancelación pendiente. Resuélvela antes de iniciar otra.'));}
   if(cases.length){const history=el('section','cancel-history');history.append(el('h3','','Historial de cancelaciones'));
-   for(const c of cases){const box=el('div','cancel-case'),l=c.reembolso;box.append(el('h3','',motiveLabel[c.solicitud.motivo]||'Cancelación'),el('p','notice','Folio '+c.id.slice(0,8)+' · '+c.estimacion.lugares_afectados+' lugar(es) · '+mxDate(c.solicitud.fecha_aviso)),el('strong','',mxMoney(l.importe_centavos)),el('p','notice',c.estado_caso==='aplicado'?'Aplicada · Correo: '+l.correo_estado:c.estado_caso==='solicitado'?'En revisión de Mercado Pago':c.estado_caso==='descartado'?'Descartada':'Preparada sin enviar dinero'));
+   for(const c of cases){const box=el('div','cancel-case'),l=c.reembolso;box.append(el('h3','',motiveLabel[c.solicitud.motivo]||'Cancelación'),el('p','notice','Folio '+c.id.slice(0,8)+' · '+c.estimacion.lugares_afectados+' lugar(es) · '+mxDate(c.solicitud.fecha_aviso)),el('strong','',mxMoney(l.importe_centavos)+' · '+(c.solicitud.solucion==='saldo'?'Saldo HILA':'Compensación')),el('p','notice',c.estado_caso==='aplicado'?'Aplicada · Correo: '+l.correo_estado:c.estado_caso==='solicitado'?'En revisión de Mercado Pago':c.estado_caso==='descartado'?'Descartada':'Preparada sin enviar dinero'));
+    for(const [label,value] of [['Dinero devuelto',l.reembolso_mp_centavos],['Saldo nuevo',l.saldo_nuevo_centavos],['Saldo restituido',l.saldo_restituido_centavos],['Saldo vencido',l.saldo_vencido_centavos]])if(Number.isSafeInteger(value)&&value>0)box.append(el('p','notice',label+': '+mxMoney(value)));
     if(c.estado_caso==='preparado')box.append(makeAction('Confirmar operación',()=>action(c,'iniciar'),true),makeAction('Descartar',()=>action(c,'descartar')));
     if(c.estado_caso==='solicitado'||c.estado_caso==='aplicado')box.append(makeAction('Consultar estado',()=>action(c,'consultar')));
     history.append(box);

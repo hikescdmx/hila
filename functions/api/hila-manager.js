@@ -74,7 +74,7 @@ export async function onRequest({request,env}){
    if(!e.ok)return fail(502,'No se pudo consultar la comisión. Usa la comprobación manual si es necesario.');
    const v=await e.json();
    if(v?.ok!==true||v.ambiente!=='produccion'||!['verificado','pendiente','revision','configuracion'].includes(v.estado))return fail(502,'Respuesta de reporte no válida.');
-   if(v.estado==='verificado'&&(!Number.isSafeInteger(v.importe_centavos)||v.importe_centavos<0||v.importe_centavos>d.total_centavos||typeof v.evidencia!=='string'||v.evidencia.length>150))return fail(502,'Comisión no válida.');
+   if(v.estado==='verificado'&&(!Number.isSafeInteger(v.importe_centavos)||v.importe_centavos<0||v.importe_centavos>(d.precio_mp_centavos??d.total_centavos)||typeof v.evidencia!=='string'||v.evidencia.length>150))return fail(502,'Comisión no válida.');
    return reply(200,v);
   }
   if(['cancelacion_cotizar_prod','cancelacion_guardar_prod'].includes(b.accion)){
@@ -83,7 +83,7 @@ export async function onRequest({request,env}){
    if(Object.keys(b).length!==fields.length||!fields.every(k=>Object.hasOwn(b,k))||!UUID.test(b.reserva_id||'')||
     !Array.isArray(b.salidas)||b.salidas.length<1||b.salidas.length>4||!b.salidas.every(s=>typeof s==='string'&&UUID.test(s))||
     !Array.isArray(b.numeros)||b.numeros.length<1||b.numeros.length>6||!b.numeros.every(n=>Number.isInteger(n)&&n>=1&&n<=6)||
-    !['cliente','hila','clima','cambio_hila'].includes(b.motivo)||!['reembolso','saldo'].includes(b.solucion)||save&&b.solucion!=='reembolso'||!date.test(b.fecha_aviso)||
+    !['cliente','hila','clima','cambio_hila'].includes(b.motivo)||!['reembolso','saldo'].includes(b.solucion)||!date.test(b.fecha_aviso)||
     !(b.comision===null||Number.isSafeInteger(b.comision)&&b.comision>=0&&b.comision<=2147483647)||!(b.evidencia===null||typeof b.evidencia==='string'&&b.evidencia.length<=150)||
     save&&(!UUID.test(b.id||'')||!Number.isSafeInteger(b.total_esperado)||b.total_esperado<0||!date.test(b.fecha_calculo)))return fail(400,'Revisa los datos de cancelación.');
    const p=await send('/rest/v1/rpc/hila_manager_cancelacion_prod',{p_reserva_id:b.reserva_id,p_salidas:b.salidas,p_numeros:b.numeros,p_motivo:b.motivo,p_fecha:b.fecha_aviso,p_id:save?b.id:null,p_total_esperado:save?b.total_esperado:null,p_fecha_calculo:save?b.fecha_calculo:null,p_comision:b.comision,p_evidencia:b.evidencia,p_solucion:b.solucion},auth);

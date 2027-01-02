@@ -8,6 +8,13 @@ const realPayment = x => typeof x==="string" && /^PAY[A-Z0-9]{1,64}$/.test(x) &&
 const json=(status,body)=>new Response(JSON.stringify(body),{status,headers:{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
 const fail=(status,error)=>json(status,{ok:false,ambiente:"produccion",error});
 const enc=new TextEncoder();
+const hex=bytes=>Array.from(new Uint8Array(bytes),x=>x.toString(16).padStart(2,"0")).join("");
+async function saldoCode(secret,id){
+ const key=await crypto.subtle.importKey("raw",enc.encode(secret),{name:"HMAC",hash:"SHA-256"},false,["sign"]);
+ return hex(await crypto.subtle.sign("HMAC",key,enc.encode("HILA-SALDO-CODIGO-V1:"+id)));
+}
+async function hashCode(code){return hex(await crypto.subtle.digest("SHA-256",enc.encode(code)));}
+
 function secureEqual(a,b){
   const x=enc.encode(a||""),y=enc.encode(b||"");
   if(x.length!==y.length)return false;
@@ -45,6 +52,10 @@ function validate(o,q,after){
  if(fully){if(!(o.status==="refunded"||o.status==="processed"&&o.status_detail==="refunded"))return null;}
  else if(o.status!=="processed"||!(sum>0?o.status_detail==="partially_refunded":[null,undefined,"","accredited"].includes(o.status_detail)))return null;
  if(!after){
+  if(fully&&q.importe_centavos===0){
+   if(p.status!=="refunded"&&!(p.status==="processed"&&p.status_detail==="refunded"))return null;
+   return {payment:p,multiple:ps.length>1};
+  }
   const paid=cents(p.paid_amount);
   const m=p.payment_method?.installments??null;
   if(p.status!=="processed"||!(sum>0?p.status_detail==="partially_refunded":p.status_detail==="accredited")||
@@ -60,12 +71,18 @@ function validate(o,q,after){
 function renderCancellation(mail){
  const esc=v=>String(v).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
  const mx=n=>new Intl.NumberFormat("es-MX",{style:"currency",currency:"MXN"}).format(n/100)+" MXN";
- const paid=mail.importe_centavos>0;
- const amount=mx(mail.importe_centavos);
+ const paid=mail.importe_mp_centavos>0;
+ const amount=paid?mx(mail.importe_mp_centavos):mx(0);
  const providerAmount=paid?mx(mail.importe_mp_centavos):null;
- const note=paid?"Mercado Pago confirmó la devolución por "+providerAmount+". La acreditación depende del medio de pago y del emisor.":"No corresponde devolución de dinero según la política aplicable.";
+ const note=paid?"Mercado Pago confirmó la devolución por "+providerAmount+". La acreditación depende del medio de pago y del emisor.":"No se enviará dinero a tu medio de pago.";
+ const credit=mail.saldo_nuevo_centavos||0,restored=mail.saldo_restituido_centavos||0,lapsed=mail.saldo_vencido_centavos||0;
+ const date=v=>new Intl.DateTimeFormat("es-MX",{dateStyle:"long",timeZone:"America/Mexico_City"}).format(new Date(v));
+ const creditLines=[...(credit?[["Nuevo saldo HILA",mx(credit)],["Vigencia",date(mail.saldo_expira_en)],["Código privado",mail.codigo]]:[]),
+  ...(restored?[["Saldo devuelto a tu código anterior",mx(restored)],["Vigencia original",date(mail.saldo_vigencia_original)]]:[]),
+  ...(lapsed?[["Saldo original vencido",mx(lapsed)]]:[])];
+ const creditNote=credit||restored?"Usa tu código privado y el mismo correo al reservar en hilasav.mx. Conserva el remanente hasta su vencimiento.":"";
  const subject="HILA · Tu cancelación fue confirmada";
- const text="Tu cancelación ha sido procesada.\nOrden: "+mail.orden_id+"\nLugares cancelados: "+mail.lugares+"\nImporte de devolución HILA: "+amount+".\n"+note+"\nSi tienes dudas, contacta a HILA.\nHILA · Sal a vivirlo.";
+ const text="Tu cancelación ha sido procesada.\nOrden: "+mail.orden_id+"\nLugares cancelados: "+mail.lugares+"\nDevolución al medio de pago: "+amount+".\n"+note+"\n"+creditLines.map(([l,v])=>l+": "+v).join("\n")+"\n"+creditNote+"\nSi tienes dudas, contacta a HILA.\nHILA · Sal a vivirlo.";
  const html=`<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tu cancelación fue confirmada</title></head>
  <body style="margin:0;padding:0;background:#EDE9E0;color:#122A35;font-family:Arial,Helvetica,sans-serif;">
  <div style="display:none!important;visibility:hidden;opacity:0;height:0;width:0;overflow:hidden;">Consulta el resumen de tu cancelación y el estado de tu devolución.</div>
@@ -75,8 +92,9 @@ function renderCancellation(mail){
  <tr><td style="padding:13px 24px;border-bottom:1px solid #E3DED2;"><table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr><td><img src="https://hilasav.mx/hila-email-logo.png" alt="HILA · Sal a vivirlo." width="84" style="display:block;width:84px;height:auto;border:0;color:#153F2C;font-weight:bold;"></td><td align="right" style="font-size:11px;letter-spacing:1px;color:#455967;">TU RESERVA</td></tr></table></td></tr>
  <tr><td bgcolor="#122A35" style="padding:34px 26px 30px;"><p style="font-size:12px;letter-spacing:2px;font-weight:bold;margin:0 0 16px;color:#E7B961;">CANCELACIÓN CONFIRMADA</p><h1 style="font-size:34px;line-height:1.1;letter-spacing:-1px;margin:0 0 14px;color:#FFF9EF;">Tu cancelación está confirmada.</h1><p style="font-size:16px;line-height:1.5;margin:0;color:#FFF9EF;">Hemos procesado la cancelación de los lugares indicados en tu reserva.</p></td></tr>
  <tr><td style="padding:26px 24px 30px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #D8D5CB;border-radius:10px;">
- <tr><td bgcolor="#E9EBE4" style="padding:22px;border-radius:10px 10px 0 0;"><p style="margin:0 0 8px;font-size:12px;font-weight:bold;letter-spacing:1px;color:#455967;">IMPORTE DE DEVOLUCIÓN HILA</p><p style="margin:0;font-size:32px;line-height:1.2;font-weight:bold;color:#122A35;">${esc(amount)}</p></td></tr>
+ <tr><td bgcolor="#E9EBE4" style="padding:22px;border-radius:10px 10px 0 0;"><p style="margin:0 0 8px;font-size:12px;font-weight:bold;letter-spacing:1px;color:#455967;">DEVOLUCIÓN AL MEDIO DE PAGO</p><p style="margin:0;font-size:32px;line-height:1.2;font-weight:bold;color:#122A35;">${esc(amount)}</p></td></tr>
  <tr><td style="padding:18px 20px;"><table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr><td style="font-size:14px;color:#455967;padding-bottom:10px;">Lugares cancelados</td><td align="right" style="font-size:16px;font-weight:bold;color:#122A35;padding-bottom:10px;">${esc(mail.lugares)}</td></tr><tr><td colspan="2" style="border-top:1px solid #D8D5CB;padding-top:12px;font-size:12px;color:#455967;">REFERENCIA DE ORDEN<br><strong style="font-size:14px;color:#122A35;word-break:break-all;">${esc(mail.orden_id)}</strong></td></tr></table></td></tr></table>
+ ${creditLines.length?'<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin-top:20px;border:1px solid #D8D5CB;border-radius:10px;background:#E9EBE4;">'+creditLines.map(([l,v])=>'<tr><td style="padding:11px 18px;font-size:14px;color:#122A35;">'+esc(l)+'<br><strong style="word-break:break-all;font-size:16px;">'+esc(v)+'</strong></td></tr>').join("")+'</table><p style="font-size:14px;line-height:1.5;color:#455967;">'+esc(creditNote)+'</p>':''}
  <h2 style="font-size:22px;line-height:1.2;color:#122A35;margin:25px 0 10px;">${paid?"Sobre tu devolución":"Sobre tu cancelación"}</h2><p style="font-size:16px;line-height:1.6;color:#455967;margin:0 0 16px;">${esc(note)}</p>
  <p style="font-size:15px;line-height:1.5;color:#455967;margin:0;">Si tienes dudas, contacta a HILA. Esperamos volver a encontrarnos en otra aventura.</p></td></tr>
  <tr><td align="center" style="padding:22px 24px;border-top:1px solid #D8D5CB;"><p style="font-size:17px;font-weight:bold;color:#122A35;margin:0 0 8px;">HILA · Sal a vivirlo.</p><p style="font-size:11px;line-height:1.5;color:#52636A;margin:0;">Notificación de cancelación. No es un comprobante fiscal.</p></td></tr>
@@ -179,9 +197,13 @@ Deno.serve(async request=>{
   const rpc=async(n,body)=>{const r=await fetch(PROJECT+"/rest/v1/rpc/"+n,{method:"POST",headers:{apikey:key,"Content-Type":"application/json"},body:JSON.stringify(body),redirect:"error",signal:AbortSignal.timeout(8000)});if(!r.ok)throw Error("RPC");const d=await r.json();if(d?.ok!==true||d.ambiente!=="produccion")throw Error("RPC");return d;};
   if(b.accion==="comision")return await consultarComision(rpc,token,b.id);
   const q=await rpc("hila_cancelacion_datos_prod",{p_id:b.id,p_reclamar:false});
-  if(q.id!==b.id||!realOrder(q.orden_id)||!realPayment(q.pago_id)||!/^hila-prod-[0-9a-f-]{36}$/.test(q.referencia_externa)||
-  ![q.importe_centavos,q.precio_original_centavos,q.pagado_cliente_centavos,q.devuelto_previo_centavos].every(Number.isSafeInteger)||q.importe_centavos<0||q.precio_original_centavos<=0||q.pagado_cliente_centavos<q.precio_original_centavos||q.devuelto_previo_centavos<0||q.devuelto_previo_centavos+q.importe_centavos>q.precio_original_centavos||!Array.isArray(q.previos)||!q.previos.every(x=>refOK(x.referencia)&&Number.isSafeInteger(x.importe)&&x.importe>0))return fail(409,"Caso inválido.");
-  const out=(estado,extra={})=>json(200,{ok:true,ambiente:"produccion",estado,importe_centavos:q.importe_centavos,pagado_cliente_centavos:q.pagado_cliente_centavos,mensualidades:q.mensualidades,...extra});
+  const pure=q.precio_original_centavos===0;
+  const commercial=q.importe_comercial_centavos??q.importe_centavos;
+  if(q.id!==b.id||!(pure?q.orden_id==="SALDO-"+q.referencia_externa?.slice(10)&&q.pago_id===null:realOrder(q.orden_id)&&realPayment(q.pago_id))||
+  !/^hila-prod-[0-9a-f-]{36}$/.test(q.referencia_externa)||![q.importe_centavos,q.precio_original_centavos,q.pagado_cliente_centavos,q.devuelto_previo_centavos,commercial].every(Number.isSafeInteger)||
+  q.importe_centavos<0||q.precio_original_centavos<0||q.pagado_cliente_centavos<q.precio_original_centavos||commercial<q.importe_centavos||q.devuelto_previo_centavos<0||q.devuelto_previo_centavos+q.importe_centavos>q.precio_original_centavos||
+  !Array.isArray(q.previos)||!q.previos.every(x=>refOK(x.referencia)&&Number.isSafeInteger(x.importe)&&x.importe>0))return fail(409,"Caso inválido.");
+  const out=(estado,extra={})=>json(200,{ok:true,ambiente:"produccion",estado,importe_centavos:commercial,pagado_cliente_centavos:q.pagado_cliente_centavos,mensualidades:q.mensualidades,...extra});
   const notify=async()=>{
    let state=q.correo_estado;
    try{
@@ -189,6 +211,14 @@ Deno.serve(async request=>{
     if(Deno.env.get("HILA_PROD_EMAILS_READY")!=="true"||!/^re_[A-Za-z0-9_-]{10,}$/.test(rk))return state;
     const mail=await rpc("hila_cancelacion_correo_prod",{p_id:b.id,p_accion:"reclamar",p_proveedor:null});
     state=mail.correo_estado;if(mail.enviar!==true)return state;
+    if(mail.saldo_nuevo_centavos>0){
+     const code=await saldoCode(internal,b.id);
+     if(!secureEqual(await hashCode(code),mail.saldo_codigo_hash)){
+      const fin=await rpc("hila_cancelacion_correo_prod",{p_id:b.id,p_accion:"finalizar",p_proveedor:null});return fin.correo_estado;
+     }
+     mail.codigo=code;
+    }
+
     let id=null;
     try{
      const rr=await fetch("https://api.resend.com/emails",{method:"POST",headers:{Authorization:"Bearer "+rk,"Content-Type":"application/json","Idempotency-Key":"hila-cancel-"+b.id},body:JSON.stringify({from:"HILA · Sal a vivirlo <aventuras@hilasav.mx>",to:[mail.destinatario],...renderCancellation(mail)}),redirect:"error",signal:AbortSignal.timeout(7000)});
@@ -199,20 +229,24 @@ Deno.serve(async request=>{
    return state;
   };
   if(q.estado==="aplicado")return out("aplicado",{correo_estado:await notify()});
-  const url=MP+"/v1/orders/"+encodeURIComponent(q.orden_id);
+  const url=pure?null:MP+"/v1/orders/"+encodeURIComponent(q.orden_id);
   const get=async()=>{const r=await fetch(url,{headers:{Authorization:"Bearer "+token},redirect:"error",signal:AbortSignal.timeout(7000)});if(r.status!==200)throw Error("MP");return r.json();};
   const apply=async(o)=>{
-   const proof=q.importe_centavos===0?(validate(o,q,false)?{id:null,amount:0}:null):validate(o,q,true);
+   const proof=q.importe_centavos===0?(pure||validate(o,q,false)?{id:null,amount:0}:null):validate(o,q,true);
    if(!proof)return out("revision");
-   await rpc("hila_cancelacion_aplicar_prod",{p_id:b.id,p_ref:proof.id,p_importe_mp:proof.amount});
+   if(q.fuentes_v2===true){
+    const code=await saldoCode(internal,b.id);
+    await rpc("hila_cancelacion_aplicar_fuentes_prod",{p_id:b.id,p_ref:proof.id,p_importe_mp:proof.amount,p_codigo:code});
+   }else await rpc("hila_cancelacion_aplicar_prod",{p_id:b.id,p_ref:proof.id,p_importe_mp:proof.amount});
    return out("aplicado",{correo_estado:await notify(),importe_mp_centavos:proof.amount});
   };
-  const o=await get();
+  const o=pure?null:await get();
   if(q.estado==="solicitado")return await apply(o);
   if(q.estado!=="preparado")return fail(409,"Caso no disponible.");
-  const pre=validate(o,q,false);
+  const pre=pure?{multiple:false}:validate(o,q,false);
   if(!pre)return fail(409,"Mercado Pago no coincide con la compra o historial. No se envió dinero.");
   if(b.accion==="consultar")return out("preparado");
+  if((q.solucion==="saldo"||q.precio_comercial_centavos>q.precio_original_centavos)&&Deno.env.get("HILA_PROD_SALDO_READY")!=="true")return fail(503,"Saldo no habilitado.");
   if(Deno.env.get("HILA_PROD_REFUNDS_READY")!=="true")return fail(503,"Cancelaciones no habilitadas en la función.");
   const claim=await rpc("hila_cancelacion_datos_prod",{p_id:b.id,p_reclamar:true});
   if(claim.enviar!==true||claim.estado!=="solicitado"||claim.id!==q.id||claim.orden_id!==q.orden_id||claim.pago_id!==q.pago_id||claim.importe_centavos!==q.importe_centavos)return out("revision");
@@ -223,3 +257,4 @@ Deno.serve(async request=>{
   try{return await apply(await get());}catch{return out("revision");}
  }catch{return fail(502,"No se pudo verificar la cancelación. Consulta el estado antes de realizar otra devolución.");}
 });
+
