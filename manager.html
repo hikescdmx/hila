@@ -1013,6 +1013,126 @@ dialog:not(#report-dialog) .btn.secondary {
   #cancel-sheet .head-actions {width:100%;justify-content:space-between}
   #cancel-sheet .qa-pill {display:inline-flex}
 }
+
+/* HILA Manager | Catálogo compacto: cuatro experiencias, misma operacion. */
+#catalog-view {color:var(--ui-ink);max-width:1550px}
+#catalog-view .top {align-items:center;gap:12px;margin-bottom:8px}
+#catalog-view .top h1 {color:var(--ui-dark);font-size:clamp(29px,2.7vw,39px);font-weight:770;letter-spacing:-.055em}
+#catalog-view .top .eyebrow {color:var(--ui-muted);font-size:11px;letter-spacing:.065em}
+#catalog-view .top .qa {background:#f0e8f1;border:1px solid #e4d6e4;color:#684765;border-radius:999px;font-size:11px;padding:6px 12px}
+#catalog-view .catalog-intro {margin:0 0 15px;gap:12px;align-items:center}
+#catalog-view .catalog-intro p {color:var(--ui-muted);font-size:13px;line-height:1.5;max-width:450px}
+#catalog-view .catalog-controls {gap:7px}
+#catalog-view .catalog-controls .btn {font-size:12px;padding:8px 13px;min-height:36px}
+#catalog-view #catalog-status {font-size:12px;line-height:1.5;color:var(--ui-muted);margin:8px 0 12px}
+#catalog-view #catalog-status:empty {margin:0}
+#catalog-view .overview-strip,#catalog-view .detail-stat-grid {gap:10px;margin:0 0 15px}
+#catalog-view .overview-stat {display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:5px 12px;padding:12px 15px;background:#fff;border:1px solid var(--ui-line);border-radius:13px;box-shadow:none}
+#catalog-view .overview-stat span {font-size:12px;color:#736a71;line-height:1.35;font-weight:650}
+#catalog-view .overview-stat strong {color:var(--ui-dark);font-size:25px;margin:0;line-height:1.1;font-weight:760;font-variant-numeric:tabular-nums}
+#catalog-view .overview-stat small {flex-basis:100%;color:var(--ui-muted);margin:0;font-size:11px}
+#catalog-view .overview-strip .overview-stat:first-child {background:#352c39;border-color:#352c39}
+#catalog-view .overview-strip .overview-stat:first-child :is(span,strong,small) {color:#fff}
+#catalog-view .catalog-search {width:100%;max-width:345px;border:1px solid #ded4dc;background:#fff;border-radius:999px;padding:10px 16px;margin:0 0 16px;font-size:13px;color:var(--ui-dark)}
+#catalog-view #catalog-grid:not(.detail-mode) {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;align-items:stretch}
+#catalog-view #catalog-grid:not(.detail-mode)>.empty {grid-column:1/-1}
+#catalog-view #catalog-grid.detail-mode {display:block}
+#catalog-view .experience-card {display:flex;flex-direction:column;min-width:0;background:#fff;border:1px solid var(--ui-line);border-radius:16px;overflow:hidden;box-shadow:0 3px 12px #352c3907;transition:border-color .18s,box-shadow .18s}
+#catalog-view .experience-card:hover {border-color:#cbb7cc;box-shadow:0 5px 18px #352c3910}
+#catalog-view .experience-card>.experience-photo {width:100%;height:clamp(112px,10vw,160px);object-fit:cover;object-position:center;display:block;background:#eae1e7}
+#catalog-view .experience-card .experience-body {display:flex;flex:1;flex-direction:column;min-width:0;padding:14px 13px 13px}
+#catalog-view .experience-card .experience-body>h3 {font-size:16px;line-height:1.25;letter-spacing:-.025em;font-weight:760;color:var(--ui-dark);margin:0;overflow-wrap:anywhere}
+#catalog-view .experience-card .experience-body>p.muted {font-size:11.5px;line-height:1.4;color:#736a71;margin:5px 0 11px}
+#catalog-view .experience-cover-info {display:flex;flex-direction:column;gap:5px;min-width:0;flex:1;min-height:96px;padding:11px 10px;background:#f7f4f1;border:1px solid #eee6e2;border-radius:11px;margin:0}
+#catalog-view .experience-cover-info .eyebrow {font-size:10px;font-weight:750;line-height:1.35;letter-spacing:.045em;color:#796b76}
+#catalog-view .experience-cover-info .mini-date-row {display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:5px}
+#catalog-view .experience-cover-info h4 {color:#352c39;font-size:13px;line-height:1.35;margin:0;overflow-wrap:anywhere;font-weight:750}
+#catalog-view .experience-cover-info>p {color:#51394e;font-size:12px;line-height:1.45;margin:0;font-weight:650}
+#catalog-view .experience-cover-info p.muted {color:var(--ui-muted);font-weight:500}
+#catalog-view .experience-cover-info>div:last-child:not(.mini-date-row):not(.eyebrow) {margin-top:auto}
+#catalog-view .plan-tag {border-radius:999px;line-height:1.3;font-size:10px;padding:4px 8px;margin:0;white-space:nowrap}
+#catalog-view .plan-tag.good {background:#eee4ef;color:#5b3d59}
+#catalog-view .plan-tag.full {background:#f6e5de;color:#8c4437}
+#catalog-view .plan-tag.warn {background:#f8e8df;color:#924939}
+#catalog-view .plan-tag.neutral,#catalog-view .plan-tag.off,#catalog-view .plan-tag.legacy {background:#eee9ed;color:#645965}
+#catalog-view .inventory-compact {display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px;margin:7px 0 0;color:#736a71;font-size:10.5px;line-height:1.35}
+#catalog-view .inventory-compact strong {color:#684765;font-size:14px;line-height:1.2;white-space:nowrap;font-weight:760}
+#catalog-view .inventory-compact strong.zero {color:#a55241}
+#catalog-view .inventory-track {height:5px;margin:7px 0 2px;background:#e6dce5}
+#catalog-view .inventory-track .paid,#catalog-view .inventory-legend .paid i {background:#684765}
+#catalog-view .inventory-track .checkout,#catalog-view .inventory-legend .checkout i {background:#a55241}
+#catalog-view .inventory-track .sim,#catalog-view .inventory-legend .sim i {background:#a89aa7}
+#catalog-view .catalog-counts {display:flex;flex-wrap:wrap;gap:5px;margin:10px 0 0}
+#catalog-view .catalog-counts span {border:1px solid #e9e0e6;background:#fff;color:#796b76;border-radius:999px;font-size:10px;font-weight:650;padding:4px 7px;line-height:1.25}
+#catalog-view .catalog-counts .pending-count {background:#faeae3;color:#934737;border-color:#f0d9ce}
+#catalog-view .experience-card .experience-actions {margin:0;padding-top:11px}
+#catalog-view .experience-card .experience-actions .btn {min-height:37px;padding:9px 8px;line-height:1.35;font-size:12px;width:100%;font-weight:750}
+#catalog-view .catalog-details {gap:14px}
+#catalog-view .catalog-detail-head {grid-template-columns:minmax(0,.65fr) minmax(0,1.35fr);min-height:125px;border:1px solid var(--ui-line);border-radius:15px}
+#catalog-view .catalog-detail-head img {height:100%;min-height:125px;max-height:172px;object-fit:cover}
+#catalog-view .catalog-detail-copy {padding:18px;gap:7px}
+#catalog-view .catalog-detail-copy h2 {color:#352c39;font-size:clamp(22px,2.5vw,29px)}
+#catalog-view .catalog-detail-copy p,#catalog-view .departure-meta {color:var(--ui-muted);font-size:12px}
+#catalog-view .detail-stat-grid {margin:0}
+#catalog-view .detail-tabs {gap:5px;border-bottom:1px solid #e4d9e2;padding-bottom:5px}
+#catalog-view .detail-tabs button {border:1px solid transparent;border-radius:999px;padding:8px 12px;font-size:12px;color:#736a71}
+#catalog-view .detail-tabs button[aria-selected=true] {background:#f0e8f1;color:#684765;border-color:#dfd1df}
+#catalog-view .catalog-detail-section {gap:10px}
+#catalog-view .catalog-detail-section>h3 {color:#352c39;font-size:17px;letter-spacing:-.02em}
+#catalog-view .departure-card {padding:16px;border:1px solid var(--ui-line);border-radius:13px;box-shadow:none}
+#catalog-view .departure-head h4 {color:#352c39;font-size:17px}
+#catalog-view .departure-head .departure-price {font-size:19px;color:#684765;margin-top:6px}
+#catalog-view .departure-head .departure-price small {color:#736a71}
+#catalog-view .departure-card .experience-actions {padding-top:10px;margin-top:10px;gap:7px;border-color:#eee6e9}
+#catalog-view .departure-card .experience-actions .btn {padding:8px 13px;min-height:36px;font-size:12px}
+#catalog-view .inventory-box {padding:12px;background:#f7f4f1;border:1px solid #eee5e2;margin:10px 0 4px}
+#catalog-view .inventory-topline,#catalog-view .inventory-number span,#catalog-view .inventory-legend {color:#736a71}
+#catalog-view .inventory-topline strong,#catalog-view .inventory-number strong,#catalog-view .inventory-number.free strong {color:#684765}
+#catalog-view .inventory-number.checkout strong,#catalog-view .inventory-number.free.zero strong {color:#a55241}
+#catalog-view .inventory-number.sim strong {color:#736a71}
+#catalog-view .inventory-numbers {margin:8px 0 4px}
+#catalog-view .inventory-number strong {font-size:20px}
+#catalog-view .inventory-legend i {background:#e6dce5}
+#catalog-view .base-info,#catalog-view .catalog-inline-message {background:#f4eef4;border-color:#e4d7e4;color:#60425f}
+#catalog-view .catalog-inline-message.error {background:#fbeae4;color:#a55241}
+#catalog-view .catalog-form {border:1px solid var(--ui-line);border-radius:15px;background:#fff;padding:17px;margin-bottom:15px}
+#catalog-view .catalog-form h2 {color:#352c39;font-size:21px;letter-spacing:-.03em}
+#catalog-view .catalog-form .muted {color:#736a71;font-size:12px}
+#catalog-view .catalog-form-grid {grid-template-columns:repeat(3,minmax(0,1fr));gap:0 12px}
+#catalog-view .catalog-form-grid>div {min-width:0}
+#catalog-view .catalog-form label {font-size:12px;color:#51394e;margin:9px 0 5px}
+#catalog-view .catalog-form :is(input,select) {min-width:0;width:100%;padding:9px 11px;min-height:39px;border-color:#dfd4df;color:#352c39;font-size:13px}
+#catalog-view .catalog-form .catalog-note {background:#f8eae2;color:#914939;font-size:12px;padding:10px 12px;margin:12px 0}
+#catalog-view .catalog-form-actions {margin:10px 0 0;gap:7px}
+#catalog-view :is(button,a.btn,input,select):focus-visible {outline:3px solid #a972a1;outline-offset:2px}
+@media(max-width:1149px) {
+  #catalog-view #catalog-grid:not(.detail-mode) {grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
+  #catalog-view .experience-card>.experience-photo {height:clamp(132px,18vw,180px)}
+  #catalog-view .experience-card .experience-body {padding:15px}
+  #catalog-view .experience-card .experience-body>h3 {font-size:17px}
+}
+@media(max-width:760px) {
+  #catalog-view .catalog-form-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
+  #catalog-view .overview-stat {padding:10px;gap:5px}
+  #catalog-view .overview-stat strong {font-size:22px}
+  #catalog-view .catalog-intro .catalog-controls {justify-content:flex-start;margin-top:9px}
+}
+@media(max-width:650px) {
+  #catalog-view .catalog-detail-head {grid-template-columns:1fr}
+  #catalog-view .catalog-detail-head img {height:130px;min-height:0}
+  #catalog-view .catalog-detail-copy {padding:15px}
+  #catalog-view .overview-stat {align-items:flex-start;flex-direction:column;gap:5px}
+  #catalog-view .overview-stat span {font-size:11px}
+}
+@media(max-width:480px) {
+  #catalog-view #catalog-grid:not(.detail-mode),#catalog-view .catalog-form-grid {grid-template-columns:minmax(0,1fr)}
+  #catalog-view .experience-card>.experience-photo {height:155px}
+  #catalog-view .catalog-search {max-width:none}
+  #catalog-view .overview-strip {gap:6px}
+  #catalog-view .overview-stat {padding:9px 7px}
+  #catalog-view .overview-stat strong {font-size:20px}
+}
+@media(prefers-reduced-motion:reduce) {#catalog-view .experience-card {transition:none}}
 </style></head><body>
 <section id="login" class="login"><div class="login-art"><span style="font-size:13px;letter-spacing:.16em;font-weight:bold">HILA MANAGER</span><h1>Tu operación,<br>en un solo lugar.</h1><p>Gestiona las aventuras que hacen posible salir a vivirlo.</p></div><div class="login-form"><div><img class="brand" src="hila-email-logo.png" alt="HILA"><h2>Acceso administrativo</h2><p class="muted">Inicia sesión con tu cuenta de operador autorizada.</p><span class="eyebrow">Producción</span><label for="email">Correo</label><input id="email" type="email" autocomplete="username" maxlength="254"><label for="password">Contraseña</label><input id="password" type="password" autocomplete="current-password" maxlength="256"><button id="signin" class="btn">Iniciar sesión</button><p id="login-error" class="error" role="alert"></p><p class="notice">Acceso exclusivo para operadores autorizados.</p></div></div></section>
 <section id="dashboard" class="shell" hidden><aside class="side"><img class="brand" src="hila-email-logo.png" alt="HILA"><div><h2>HILA Manager</h2><small>Producción</small></div><nav class="nav-menu" aria-label="Módulos de administración"><button id="nav-summary" class="active" aria-current="page">Resumen y reservas</button><button id="nav-catalog">Experiencias</button></nav><button id="logout" class="btn">Cerrar sesión</button></aside><main class="main"><section id="summary-view" aria-labelledby="summary-title">
