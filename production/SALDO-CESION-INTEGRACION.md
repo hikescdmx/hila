@@ -63,3 +63,24 @@ No concede ningún RPC al navegador ni a service_role.
   La emisión de códigos nuevos debe quedar ligada a notificación segura con
   recuperación controlada. No instalar borradores ni activar ventas/saldo
   hasta completar la integración.
+
+## Borrador de conexión al checkout
+- `drafts/checkout-saldo/rpc.sql`: wrappers reservados a service_role; estado
+  público sólo informa si se habilitó la función. La consulta devuelve la
+  separación comercial/externa; no devuelve el código.
+- Copias candidatas de Pages API, Edge pagos/webhook, y web de reserva bajo
+  `drafts/checkout-saldo/`. No reemplazan los archivos que se despliegan hoy.
+  La consulta y creación con saldo usan Turnstile, origen estricto, límites de
+  tamaño, correo y código de alta entropía; Cloudflare debe tener el binding de
+  rate limit `HILA_PROD_SALDO_RATE_LIMIT` antes de habilitar. Dos interruptores
+  `HILA_PROD_SALDO_READY` independientes y el de BD siguen apagados.
+- No guardar código en sessionStorage, URL, logs ni analítica. Se conserva sólo
+  el identificador de intento y el importe esperado de saldo, para recuperar
+  el intento sin permitir cobrar el total por error.
+- Diez escenarios mock ejecutados para Edge de pagos: pago normal, mixto,
+  totalidad con saldo sin llamadas MP, verificación de intento, financiación a
+  24 cuotas, diferencia incorrecta, orden expirada y controles de acceso.
+  Falta verificar API/Turnstile, webhook, interfaz y SQL en entorno aislado.
+- La versión actual no es instalable: conectar las cancelaciones y la emisión
+  segura por Resend, actualizar las métricas/reportes y validar regresiones
+  del flujo completo antes de sustituir los archivos de producción.
