@@ -20,7 +20,7 @@ export async function onRequest({request,env}){
   if(env.HILA_PROD_CHECKOUT_READY!=="true"||!sitekey||!secret)return {ventas_habilitadas:false};
   const r=await fetch(SB+"/rest/v1/rpc/hila_estado_checkout_prod",{method:"POST",headers:base,body:"{}",redirect:"error",signal:AbortSignal.timeout(8000)});
   if(!r.ok)return {ventas_habilitadas:false};const d=await r.json();
-  return d?.ok===true&&d.ambiente==="produccion"&&d.ventas_habilitadas===true?{ventas_habilitadas:true,sitekey,saldos_habilitados:d.saldos_habilitados===true&&env.HILA_PROD_SALDO_READY==="true"&&typeof env.HILA_PROD_SALDO_RATE_LIMIT?.limit==="function"}:{ventas_habilitadas:false};
+  return d?.ok===true&&d.ambiente==="produccion"&&d.ventas_habilitadas===true?{ventas_habilitadas:true,sitekey,saldos_habilitados:d.saldos_habilitados===true&&env.HILA_PROD_SALDO_READY==="true"&&(typeof env.HILA_PROD_SALDO_RATE_LIMIT?.limit==="function"||env.HILA_PROD_SALDO_WAF_READY==="true")}:{ventas_habilitadas:false};
  }
  try{
   const reader=request.body?.getReader();if(!reader)return fail(400,"Solicitud inválida.");let n=0,s="";const dec=new TextDecoder();
@@ -36,10 +36,14 @@ export async function onRequest({request,env}){
    const v=await r.json();return v?.success===true&&v.hostname==="hilasav.mx"&&v.action==="hila_checkout";
   }
   async function rate(){
-   // Fail closed until a Cloudflare Rate Limiting binding exists.
+   // Pages can use a verified zone-level WAF rate limiting rule on this exact
+   // POST route instead of a Worker binding. Only set WAF_READY after deploying
+   // that rule on hilasav.mx; still require Turnstile and the high-entropy code.
    const ip=request.headers.get("CF-Connecting-IP");
-   if(!ip||typeof env.HILA_PROD_SALDO_RATE_LIMIT?.limit!=="function")return false;
-   return (await env.HILA_PROD_SALDO_RATE_LIMIT.limit({key:ip})).success===true;
+   if(!ip)return false;
+   if(typeof env.HILA_PROD_SALDO_RATE_LIMIT?.limit==="function")
+    return (await env.HILA_PROD_SALDO_RATE_LIMIT.limit({key:ip})).success===true;
+   return env.HILA_PROD_SALDO_WAF_READY==="true";
   }
   if(b.accion==="cotizar_saldo"){
    const fields=["accion","salidas","cantidad","correo","codigo","turnstile"];

@@ -34,4 +34,7 @@ rate=true;vSuccess=false;[status,d]=await req(quote);assert.equal(status,403);vS
 [status,d]=await req({...create,codigo:quote.codigo,saldo_centavos:180000});assert.equal(status,200);assert.equal(calls.at(-1)[1].saldo_centavos,180000);
 legacy=true;[status,d]=await req({...create,codigo:quote.codigo,saldo_centavos:180000});assert.equal(status,502);
 [status,d]=await req(quote,'https://example.invalid');assert.equal(status,403);assert.equal(calls.length,0);
-console.log('PASS: 11 Pages API scenarios, no external requests');
+delete env.HILA_PROD_SALDO_RATE_LIMIT;legacy=false;
+env.HILA_PROD_SALDO_WAF_READY='true';[status,d]=await req(quote);assert.equal(status,200);assert.equal(d.importe_mp_centavos,400000);
+env.HILA_PROD_SALDO_WAF_READY='false';[status,d]=await req(quote);assert.equal(status,503);
+console.log('PASS: 13 Pages API scenarios, no external requests');
