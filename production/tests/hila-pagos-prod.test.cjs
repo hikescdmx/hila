@@ -7,7 +7,7 @@ const id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',res='bbbbbbbb-bbbb-4bbb-8bbb-bbb
 const key='x'.repeat(44),orderId='ORD01ABCD',payId='PAY01ABCD',ref='hila-prod-'+id;
 const env={SUPABASE_URL:'https://dcuegwerwfqvyfievtcy.supabase.co',HILA_PROD_EDGE_KEY:key,MP_PROD_ACCESS_TOKEN:'APP_USR-'+'x'.repeat(40),SUPABASE_SECRET_KEYS:JSON.stringify({default:'sb_secret_mock'})};
 let handler,calls=[],scenario='diag';
-let s={ok:true,ambiente:'produccion',intento_id:id,reserva_id:res,orden_id:orderId,referencia_externa:ref,estado:'orden_creada',estado_reserva:'pendiente',total_centavos:2071000,cantidad:2,moneda:'MXN',salidas:[sid],correo_comprador:'qa@example.invalid'};
+let s={ok:true,ambiente:'produccion',intento_id:id,reserva_id:res,orden_id:orderId,referencia_externa:ref,estado:'orden_creada',estado_reserva:'pendiente',total_centavos:2071000,saldo_aplicado_centavos:0,importe_mp_centavos:2071000,cantidad:2,moneda:'MXN',salidas:[sid],correo_comprador:'qa@example.invalid'};
 let order={id:orderId,external_reference:ref,currency:'MXN',country_code:'MEX',total_amount:'20710.00',status:'processed',status_detail:'accredited',total_paid_amount:'22348.16',transactions:{payments:[{id:payId,status:'processed',status_detail:'accredited',amount:'20710.00',paid_amount:'22348.16',payment_method:{type:'credit_card',installments:3}}]}};
 const response=(data,status=200)=>new Response(JSON.stringify(data),{status});
 const fakeFetch=async(url,options)=>{
@@ -46,3 +46,4 @@ async function req(body,auth=key){calls=[];const r=await handler(new Request('ht
  order.total_paid_amount='1.00';[status,d]=await req({accion:'verificar',intento_id:id});assert.equal(d.confirmada,false);assert.equal(calls.length,2);
  console.log('PASS: 18 mocked checks, no external requests');
 })().catch(e=>{console.error(e);process.exitCode=1});
+

@@ -1,3 +1,4 @@
+// HILA: compatible con 019; saldo permanece cerrado hasta activación.
 // HILA PROD | Mercado Pago signed Orders webhook. No order creation or refund.
 // @ts-nocheck
 const PROJECT="https://dcuegwerwfqvyfievtcy.supabase.co";
@@ -21,7 +22,7 @@ const noEntries=x=>x==null||Array.isArray(x)&&x.length===0;
 function matches(o,s){
   return realOrder(o?.id)&&(!s.orden_id||o.id===s.orden_id)&&
     o.external_reference===s.referencia_externa&&o.currency==="MXN"&&o.country_code==="MEX"&&
-    cents(o.total_amount)===s.total_centavos;
+    cents(o.total_amount)===s.importe_mp_centavos;
 }
 function terminalWithoutCharge(o){
   if(!["canceled","expired"].includes(o?.status)||!zeroOrAbsent(o.total_paid_amount))return false;
@@ -42,12 +43,12 @@ function approval(o,s){
   const inst=p.payment_method?.installments??null,credit=p.payment_method?.type==="credit_card";
   if(!realPayment(p.id)||!ps.every(t=>t===p||t?.status==="failed"&&zeroOrAbsent(t.paid_amount)&&zeroOrAbsent(t.confirmed_amount))||
     ![o.refunds,o.chargebacks,o.transactions?.refunds,o.transactions?.chargebacks,...ps.flatMap(t=>[t.refunds,t.chargebacks])].every(noEntries)||
-    cents(p.amount)!==s.total_centavos||paid===null||paid<s.total_centavos||
+    cents(p.amount)!==s.importe_mp_centavos||paid===null||paid<s.importe_mp_centavos||
     (inst!==null&&(!Number.isInteger(inst)||inst<1||inst>120))||
-    (paid>s.total_centavos&&!(credit&&Number.isInteger(inst)&&inst>=2&&inst<=24))||
-    !(totalPaid===paid||o.total_paid_amount==null&&paid===s.total_centavos)||
-    !(p.confirmed_amount==null||cents(p.confirmed_amount)===s.total_centavos||cents(p.confirmed_amount)===paid))return null;
-  return {p_pago_id:p.id,p_importe_centavos:s.total_centavos,p_pagado_cliente_centavos:paid,p_mensualidades:inst,p_tarjeta_credito:credit};
+    (paid>s.importe_mp_centavos&&!(credit&&Number.isInteger(inst)&&inst>=2&&inst<=24))||
+    !(totalPaid===paid||o.total_paid_amount==null&&paid===s.importe_mp_centavos)||
+    !(p.confirmed_amount==null||cents(p.confirmed_amount)===s.importe_mp_centavos||cents(p.confirmed_amount)===paid))return null;
+  return {p_pago_id:p.id,p_importe_centavos:s.importe_mp_centavos,p_pagado_cliente_centavos:paid,p_mensualidades:inst,p_tarjeta_credito:credit};
 }
 
 async function validSignature(request,secret){
@@ -106,13 +107,15 @@ Deno.serve(async request=>{
     const id=match[1];
     let s=await rpc("hila_consultar_intento_prod",{p_intento_id:id,p_orden_id:null});
     if(s?.ok!==true||s.ambiente!=="produccion"||s.intento_id!==id||s.moneda!=="MXN"||
-      !Number.isInteger(s.total_centavos)||s.total_centavos<=0||s.referencia_externa!==o.external_reference||!matches(o,s))return fail(409,"Intención local no coincide; revisar.");
+      !Number.isInteger(s.importe_mp_centavos)||s.importe_mp_centavos<=0||
+      !Number.isInteger(s.total_centavos)||!Number.isInteger(s.saldo_aplicado_centavos)||s.saldo_aplicado_centavos<0||
+      s.importe_mp_centavos+s.saldo_aplicado_centavos!==s.total_centavos||s.referencia_externa!==o.external_reference||!matches(o,s))return fail(409,"Intención local no coincide; revisar.");
     if(terminalWithoutCharge(o)){
       if(!s.orden_id){
-        const bind=await rpc("hila_asociar_orden_prod",{p_intento_id:id,p_orden_id:o.id,p_referencia:s.referencia_externa,p_monto_centavos:s.total_centavos});
+        const bind=await rpc(s.saldo_aplicado_centavos>0?"hila_saldo_asociar_orden_prod":"hila_asociar_orden_prod",{p_intento_id:id,p_orden_id:o.id,p_referencia:s.referencia_externa,p_monto_centavos:s.importe_mp_centavos});
         if(bind?.ok!==true)return fail(409,"No se pudo vincular orden terminal.");
       }
-      const released=await rpc("hila_liberar_checkout_prod",{p_intento_id:id,p_orden_id:o.id,p_referencia:s.referencia_externa,p_monto_centavos:s.total_centavos,p_estado_terminal:o.status});
+      const released=await rpc(s.saldo_aplicado_centavos>0?"hila_saldo_liberar_checkout_prod":"hila_liberar_checkout_prod",{p_intento_id:id,p_orden_id:o.id,p_referencia:s.referencia_externa,p_monto_centavos:s.importe_mp_centavos,p_estado_terminal:o.status});
       if(released?.ok!==true)return fail(409,"Orden terminal requiere revisión; no liberar.");
       return report({ignorada:false,confirmada:false,liberada:true,reintento:released.reintento===true});
     }
@@ -121,14 +124,15 @@ Deno.serve(async request=>{
     const a=approval(o,s);
     if(!a)return fail(409,"Pago no conciliable automáticamente; conservar cupos y revisar.");
     if(!s.orden_id){
-      const bind=await rpc("hila_asociar_orden_prod",{p_intento_id:id,p_orden_id:o.id,p_referencia:s.referencia_externa,p_monto_centavos:s.total_centavos});
+      const bind=await rpc(s.saldo_aplicado_centavos>0?"hila_saldo_asociar_orden_prod":"hila_asociar_orden_prod",{p_intento_id:id,p_orden_id:o.id,p_referencia:s.referencia_externa,p_monto_centavos:s.importe_mp_centavos});
       if(bind?.ok!==true)return fail(409,"No se pudo vincular la orden.");
       s={...s,orden_id:o.id};
     }
-    const done=await rpc("hila_confirmar_pago_prod",{p_intento_id:id,p_orden_id:o.id,p_referencia:s.referencia_externa,...a});
+    const done=await rpc(s.saldo_aplicado_centavos>0?"hila_saldo_confirmar_pago_prod":"hila_confirmar_pago_prod",{p_intento_id:id,p_orden_id:o.id,p_referencia:s.referencia_externa,...a});
     if(done?.ok!==true)return fail(409,"Conciliación pendiente de revisión.");
     return report({ignorada:false,confirmada:done.estado_reserva==="pagada",reintento:done.reintento===true});
   }catch{
     return fail(502,"No se pudo verificar la notificación. Reintentar.");
   }
 });
+
