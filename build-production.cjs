@@ -18,9 +18,9 @@ for(const file of pages){
   // Analytics is intentionally inactive until launch.
   html=html.replace(/<script\b[^>]*\bsrc=["'](?:https:\/\/www\.googletagmanager\.com\/[^"']*|(?:\.\/)?hila-analytics\.js)["'][^>]*>\s*<\/script>/gi,'');
   if(catalog.includes(file)){
-    if(!/<script\b[^>]*src=["'](?:\.\/)?hila-landing-catalogo\.js["']/i.test(html)){
-      html=html.replace(/<\/body>/i,'<script defer src="hila-landing-catalogo.js"></script></body>');
-    }
+    const catalogScript=/<script\b[^>]*src=["'](?:\.\/)?hila-landing-catalogo\.js(?:\?[^"']*)?["'][^>]*>\s*<\/script>/i;
+    const versionedCatalog='<script defer src="hila-landing-catalogo.js?v=20270101-cupos"></script>';
+    html=catalogScript.test(html)?html.replace(catalogScript,versionedCatalog):html.replace(/<\/body>/i,versionedCatalog+'</body>');
     html=html.replace(/, desde \$1,000,/g,',').replace(/(var SHARE=")[^"]*(")/g,'$1Descubre esta aventura con HILA. Consulta las fechas disponibles. ¿Nos lanzamos?$2');
   }
   fs.writeFileSync(path.join(out,file),html);
