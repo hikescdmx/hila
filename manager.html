@@ -444,14 +444,14 @@ const sections=[['Datos personales',[['numero','Participante'],['nombre','Nombre
 function show(v){return v===null||v===undefined?'—':typeof v==='boolean'?(v?'Sí':'No'):String(v);}
 async function api(b,t=token){const r=await fetch('/api/hila-manager',{method:'POST',headers:{'Content-Type':'application/json',...(t?{Authorization:'Bearer '+t}:{})},body:JSON.stringify(b),cache:'no-store'});const d=await r.json();if(!r.ok||!d.ok){const e=new Error(d.error||'No se pudo realizar la operación.');e.status=r.status;throw e;}return d;}
 function closeSheet(){selected='';$('sheet').hidden=true;$('ficha').replaceChildren();$('export').disabled=true;$('sheet-status').textContent='';opener?.focus();opener=null;}
-function clear(){$('email-check-status').hidden=true;$('email-check-status').textContent='';$('email-test').hidden=true;const mpStatus=$('mp-check-status');if(mpStatus){mpStatus.hidden=true;mpStatus.textContent='';}generation++;closeReport();token='';rows=[];clearCatalog();closeSheet();closeCancel();refundFeedback.clear();refundCheckRequired.clear();$('reservations').replaceChildren();$('search').value='';summaryMode='all';summaryExpanded.clear();$('summary-sort').value='recent';$('dashboard').hidden=true;$('login').hidden=false;$('password').value='';}
+function clear(){$('email-check-status').hidden=true;$('email-check-status').textContent='';$('email-test').hidden=true;const mpStatus=$('mp-check-status');if(mpStatus){mpStatus.hidden=true;mpStatus.textContent='';}generation++;closeTransfer();closeReport();token='';rows=[];clearCatalog();closeSheet();closeCancel();refundFeedback.clear();refundCheckRequired.clear();$('reservations').replaceChildren();$('search').value='';summaryMode='all';summaryExpanded.clear();$('summary-sort').value='recent';$('dashboard').hidden=true;$('login').hidden=false;$('password').value='';}
 function error(e){if(e.status===401||e.status===403){clear();$('login-error').textContent=e.message;}else $('status').textContent=e.message;}
 let summaryMode='all',summaryExpanded=new Set(),cancelacionesHabilitadas=false;
 const summaryActive=r=>r.estado==='pagada';
 const summaryPartial=r=>summaryActive(r)&&(Number(r.reembolso_parcial_centavos)>0||summaryPeople(r).some(p=>p.estado==='cancelado'||p.salidas_canceladas?.length));
 const summaryPeople=r=>Array.isArray(r.participantes)?r.participantes:[];
 const summaryActiveCount=r=>summaryActive(r)?Math.max(0,Number(r.cantidad_activa??r.cantidad)||0):0;
-const summaryDone=r=>summaryActive(r)?Math.min(summaryActiveCount(r),summaryPeople(r).filter(p=>p.estado==='completado').length):0;
+const summaryDone=r=>summaryActive(r)?Math.min(summaryActiveCount(r),Number.isInteger(r.registros_actuales)?r.registros_actuales:summaryPeople(r).filter(p=>p.estado==='completado').length):0;
 const summaryPending=r=>Math.max(0,summaryActiveCount(r)-summaryDone(r));
 const summaryMatches=(r,mode)=>mode==='all'||mode==='active'&&summaryActive(r)||mode==='pending'&&summaryPending(r)>0||mode==='partial'&&summaryPartial(r)||mode==='refunded'&&!summaryActive(r);
 const summaryNormal=v=>String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
@@ -476,8 +476,9 @@ function attendanceModel(d){
   });
   return {numero:p.numero,estado:p.estado,id:p.id,nombre:typeof p.nombre_completo==='string'?p.nombre_completo.trim():'',registroCompleto:typeof p.registro_completo==='boolean'?p.registro_completo:p.estado==='completado',fichaDisponible:p.ficha_disponible,cells,remaining:cells.filter(x=>x!=='cancelled').length};
  });
- const activePeople=rows.filter(p=>p.remaining>0).length,total=trips.length*people.length,active=rows.reduce((n,p)=>n+p.remaining,0);
- return {trips,rows,people:people.length,activePeople,total,active,cancelled:total-active,byTrip:trips.map((t,i)=>rows.filter(p=>p.cells[i]!=='cancelled').length),pending:rows.some(p=>p.cells.some(c=>c==='review'||c==='releasing'))};
+ const cesiones=Array.isArray(d.cesiones)?d.cesiones.filter(c=>c.estado!=='cancelado'):[];const cedido=(p,t)=>cesiones.find(c=>c.numero===p.numero&&c.salida_id===t.id);
+ const activePeople=rows.filter(p=>p.cells.some((s,i)=>s!=='cancelled'&&!cedido(p,trips[i]))).length+cesiones.length,total=trips.length*people.length,active=rows.reduce((n,p)=>n+p.remaining,0);
+ return {trips,rows,cesiones,cedido,people:people.length,activePeople,total,active,cancelled:total-active,byTrip:trips.map((t,i)=>rows.filter(p=>p.cells[i]!=='cancelled').length),pending:rows.some(p=>p.cells.some(c=>c==='review'||c==='releasing'))};
 }
 function attendanceCard(d,legacyPeople=[]){
  const card=el('section','attendance-card'),head=el('div','att-head'),titles=el('div');
@@ -485,7 +486,7 @@ function attendanceCard(d,legacyPeople=[]){
  head.append(titles);card.append(head);
  let data;try{data=attendanceModel(d);}catch(e){card.append(el('p','att-empty',e.message));return card;}
  const kpis=el('div','att-kpis');
- for(const [label,n,den,tone] of [['Participantes activos',data.activePeople,data.people,''],['Lugares activos',data.active,data.total,'good'],['Lugares cancelados',data.cancelled,null,'cancelled']]){
+ for(const [label,n,den,tone] of [['Participantes activos',data.activePeople,data.cesiones.length?null:data.people,''],['Lugares activos',data.active,data.total,'good'],['Lugares cancelados',data.cancelled,null,'cancelled']]){
   const kpi=el('div','att-kpi '+tone),number=el('strong','',n);if(den!==null)number.append(el('small','','/ '+den));kpi.append(el('span','',label),number);kpis.append(kpi);
  }
  card.append(kpis);
@@ -496,15 +497,38 @@ function attendanceCard(d,legacyPeople=[]){
  const tbody=el('tbody'),states={active:['✓','Activo'],cancelled:['×','Cancelado'],releasing:['◷','Por liberar'],review:['◷','En revisión'],registration:['◷','Pend. registro']};
  data.rows.forEach(p=>{
   const tr=el('tr'),th=el('th'),person=el('div','att-person'),info=el('div');th.scope='row';
-  info.append(el('b','',p.nombre||'Participante '+p.numero),el('small','',(p.nombre?'P'+p.numero+' · ':'')+(p.remaining===0?'Sin lugares activos':p.registroCompleto?'Registro completo':'Sin nombre registrado')));const avatar=el('span','att-avatar');avatar.append(userIcon());person.append(avatar,info);th.append(person);tr.append(th);
-  p.cells.forEach(state=>{const visible=state==='active'&&!p.registroCompleto?'registration':state;const td=el('td'),pill=el('span','att-cell '+visible),icon=el('span','',states[visible][0]);icon.setAttribute('aria-hidden','true');pill.append(icon,el('span','',states[visible][1]));td.append(pill);tr.append(td);});
-  const legacy=legacyPeople.find(x=>x.numero===p.numero),profileId=p.id||legacy?.id,available=p.remaining>0&&p.registroCompleto&&typeof profileId==='string'&&(p.fichaDisponible===true||(p.fichaDisponible===undefined&&legacy?.estado==='completado'));
+  const allCeded=p.remaining>0&&p.cells.every((s,i)=>s==='cancelled'||data.cedido(p,data.trips[i]));info.append(el('b','',allCeded?'Lugar original '+p.numero:p.nombre||'Participante '+p.numero),el('small','',(p.nombre?'P'+p.numero+' · ':'')+(p.remaining===0?'Sin lugares activos':allCeded?'Cedido en todas las salidas':p.registroCompleto?'Registro completo':'Sin nombre registrado')));const avatar=el('span','att-avatar');avatar.append(userIcon());person.append(avatar,info);th.append(person);tr.append(th);
+  p.cells.forEach((state,i)=>{const trip=data.trips[i],c=data.cedido(p,trip),visible=state==='active'&&!(c?c.estado==='completado':p.registroCompleto)?'registration':state;const td=el('td'),pill=el('span','att-cell '+visible),icon=el('span','',states[visible][0]);icon.setAttribute('aria-hidden','true');pill.append(icon,el('span','',states[visible][1]));td.append(pill);
+   if(c&&state!=='cancelled'){td.append(el('div','att-note',c.nombre?'Cedido · '+c.nombre:'Cedido · Registro pendiente'));if(c.ficha_disponible){const b=makeAction('Ver ficha',()=>open(c.id,b));td.append(b);}}
+   if(state==='active'&&!data.pending&&d.cesiones_habilitadas===true&&d.reserva_id&&(!c||c.estado==='pendiente')){const b=makeAction(c?'Renovar enlace':'Ceder lugar',()=>openTransfer(d,trip,p,c));td.append(b);}
+   tr.append(td);});
+  const legacy=legacyPeople.find(x=>x.numero===p.numero),profileId=p.id||legacy?.id,available=!allCeded&&p.remaining>0&&p.registroCompleto&&typeof profileId==='string'&&(p.fichaDisponible===true||(p.fichaDisponible===undefined&&legacy?.estado==='completado'));
   const actionCell=el('td','att-profile-col'),profile=el('button','att-ficha');if(!available)profile.append(lockIcon());profile.append(el('span','','Ver ficha'));profile.type='button';profile.disabled=!available;profile.title=available?'Consultar ficha de '+(p.nombre||'Participante '+p.numero):p.remaining===0?'Sin lugares activos':p.registroCompleto?'Ficha no disponible':'Se habilita al completar el registro';profile.setAttribute('aria-label',profile.title);if(available)profile.addEventListener('click',()=>open(profileId,profile));actionCell.append(profile);tr.append(actionCell);tbody.append(tr);
  });
  table.append(tbody);wrap.append(table);card.append(wrap);
  if(data.pending)card.append(el('p','att-note','Los lugares en revisión o por liberar siguen ocupados hasta aplicar la cancelación.'));
  else if(data.cancelled>0)card.append(el('p','att-note','Los lugares cancelados ya no forman parte de la asistencia. Cada participante activo conserva sus demás salidas.'));
  return card;
+}
+let transferDialog=null;
+function closeTransfer(){if(transferDialog){transferDialog.close();transferDialog.remove();transferDialog=null;}}
+function openTransfer(d,t,p,c){
+ closeTransfer();const g=generation,dlg=el('dialog');transferDialog=dlg;dlg.style.cssText='border:0;border-radius:18px;padding:24px;max-width:min(480px,90vw);width:100%;box-shadow:0 12px 60px #0005;color:#183831';dlg.setAttribute('aria-label','Ceder lugar');dlg.addEventListener('cancel',e=>{e.preventDefault();closeTransfer();});
+ const body=el('div'),title=el('h2','',c?'Renovar enlace':'Ceder lugar'),detail=el('p','',t.nombre+' · '+mxDate(t.fecha)+' · Participante '+p.numero),explain=el('p','',c?'El enlace anterior dejará de funcionar.':'El nuevo participante completará su propio registro. La reserva, el precio y los cupos no cambian.');body.append(title,detail,explain);
+ const hora=el('input'),aviso=el('input');hora.type='time';aviso.type='datetime-local';hora.required=true;aviso.required=true;
+ if(!c){const h=el('label','','Hora real de salida'),a=el('label','','Fecha y hora en que recibiste el aviso (CDMX)');h.style.display=a.style.display='grid';hora.value=(t.hora_salida||'').slice(0,5);hora.disabled=Boolean(t.hora_salida);h.append(hora);a.append(aviso);body.append(h,a,el('p','att-note','El aviso debe ser al menos 48 horas antes de la salida.'));}
+ const status=el('p','att-note');status.setAttribute('role','status');const actions=el('div');actions.style.cssText='display:flex;gap:8px;flex-wrap:wrap;margin-top:12px';
+ const close=makeAction('Cerrar',closeTransfer),confirm=makeAction(c?'Generar enlace nuevo':'Confirmar cesión',async()=>{
+  if(!c&&(!hora.value||!aviso.value)){status.textContent='Captura la hora de salida y cuándo recibiste el aviso.';return;}
+  confirm.disabled=true;status.textContent='Registrando…';
+  try{const result=await api({accion:'cesion',reserva_id:d.reserva_id,salida_id:t.id,numero:p.numero,hora:c?null:hora.value,aviso:c?null:aviso.value,operacion:c?'renovar':'crear'});if(g!==generation||transferDialog!==dlg)return;
+   const url=location.origin+'/registro.html#'+result.token;body.replaceChildren(el('h2','','Lugar cedido'),el('p','','Comparte este enlace privado exclusivamente con la persona que irá a '+t.nombre+'. No realiza ningún cobro.'));
+   const copy=makeAction('Copiar enlace',async()=>{try{await navigator.clipboard.writeText(url);status.textContent='Enlace copiado.';}catch{status.textContent='No se pudo copiar. Usa WhatsApp.';}});
+   const wa=el('a','btn','Compartir por WhatsApp');wa.href='https://wa.me/?text='+encodeURIComponent('¡Tu lugar en HILA está listo! Completa tu registro personal aquí: '+url);wa.target='_blank';wa.rel='noopener noreferrer';
+   actions.replaceChildren(copy,wa,close);status.textContent='';body.append(actions,status);
+   try{const next=await api({accion:'panel'});if(g===generation)panel(next);}catch{status.textContent='Cesión registrada. Actualiza el panel al cerrar.';}
+  }catch(e){if(g===generation&&transferDialog===dlg){status.textContent=e.message+' Consulta el estado antes de repetir.';confirm.disabled=false;}}
+ },true);actions.append(confirm,close);body.append(actions,status);dlg.append(body);document.body.append(dlg);dlg.showModal();
 }
 const attendanceRequests=new WeakMap();
 async function loadAttendance(host,id){
@@ -1048,4 +1072,5 @@ $('cancel-close').addEventListener('click',closeCancel);
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!e.defaultPrevented&&!$('cancel-sheet').hidden)closeCancel();});
 })();
 </script></body></html>
+
 

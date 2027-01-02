@@ -106,6 +106,11 @@ export async function onRequest({request,env}){
   let path,body;
   if(b.accion==='panel'&&Object.keys(b).length===1){path='/rest/v1/rpc/hila_manager_panel';body={};}
   else if(b.accion==='cancelacion_contexto_prod'&&Object.keys(b).length===2&&UUID.test(b.reserva_id||'')){path='/rest/v1/rpc/hila_manager_cancelacion_contexto_prod';body={p_reserva_id:b.reserva_id};}
+  else if(b.accion==='cesion'){
+   const fields=['accion','reserva_id','salida_id','numero','hora','aviso','operacion'];
+   if(Object.keys(b).length!==fields.length||!fields.every(k=>Object.hasOwn(b,k))||!UUID.test(b.reserva_id||'')||!UUID.test(b.salida_id||'')||!Number.isInteger(b.numero)||b.numero<1||b.numero>6||!['crear','renovar'].includes(b.operacion)||(b.hora!==null&&!/^([01]\d|2[0-3]):[0-5]\d$/.test(b.hora))||(b.operacion==='crear'?!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(b.aviso):b.aviso!==null||b.hora!==null))return fail(400,'Revisa los datos de la cesión.');
+   path='/rest/v1/rpc/hila_manager_cesion_prod';body=Object.fromEntries(fields.slice(1).map(k=>['p_'+k,b[k]]));
+  }
   else if(b.accion==='asistencia'&&Object.keys(b).length===2&&UUID.test(b.reserva_id||'')){path='/rest/v1/rpc/hila_manager_asistencia_prod';body={p_reserva_id:b.reserva_id};}
   else if(['consultar','exportar'].includes(b.accion)&&Object.keys(b).length===2&&UUID.test(b.participante_id||'')){path='/rest/v1/rpc/hila_manager_ficha_prod';body={p_participante_id:b.participante_id,p_accion:b.accion};}
   else if(b.accion==='reporte'){
@@ -127,6 +132,11 @@ export async function onRequest({request,env}){
   const r=await send(path,body,auth,b.accion==='reporte'?45000:10000);
   if(!r.ok)return fail(r.status===401?401:r.status===403?403:502,'No se pudo consultar HILA Manager.');
   const d=await r.json();if(d?.ok!==true)return fail(409,typeof d?.error==='string'?d.error:'Operación no disponible.');if(d.ambiente!=='produccion')return fail(502,'Respuesta de producción inválida.');
+  if(b.accion==='cesion'){
+   if(!UUID.test(d.id||'')||typeof d.token!=='string'||!(/^[a-f0-9]{64}$/).test(d.token)||typeof d.expira_en!=='string')return fail(502,'Cesión registrada; consulta el estado antes de renovar el enlace.');
+   return reply(200,{ok:true,ambiente:'produccion',id:d.id,token:d.token,expira_en:d.expira_en});
+  }
   return reply(200,d);
  }catch{return fail(502,'No se pudo conectar con HILA Manager.');}
 }
+

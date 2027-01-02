@@ -29,9 +29,10 @@ Deno.serve(async req=>{
   const d=await r.json();if(d?.ok!==true)return fail(403,"Acceso no disponible, vencido o con datos inválidos.");
   if(b.accion==="invitacion"&&TOKEN.test(d.token)&&d.numero===b.numero)return json(200,{ok:true,token:d.token,numero:d.numero,expira_en:d.expira_en});
   if(d.ambiente!=="produccion")return fail(502,"Respuesta inválida.");
-  if(b.accion==="organizador"&&Array.isArray(d.participantes)&&d.participantes.length<=6&&d.participantes.every(p=>Number.isInteger(p.numero)&&p.numero>=1&&p.numero<=6&&typeof p.activo==="boolean"&&typeof p.registro_completo==="boolean"))return json(200,{ok:true,participantes:d.participantes.map(({numero,activo,registro_completo})=>({numero,activo,registro_completo}))});
-  if(b.accion==="validar"&&Number.isInteger(d.numero)&&d.numero>=1&&d.numero<=6&&typeof d.version==="string"&&d.version.length<=80)return json(200,{ok:true,numero:d.numero,version:d.version});
-  if(b.accion==="completar"&&d.registro_completo===true)return json(200,{ok:true,registro_completo:true});
+  if(b.accion==="organizador"&&Array.isArray(d.participantes)&&d.participantes.length<=6&&d.participantes.every(p=>Number.isInteger(p.numero)&&p.numero>=1&&p.numero<=6&&typeof p.activo==="boolean"&&typeof p.registro_completo==="boolean"))return json(200,{ok:true,participantes:d.participantes.map(({numero,activo,registro_completo,cedido})=>({numero,activo,registro_completo,cedido:cedido===true}))});
+  if(b.accion==="validar"&&Number.isInteger(d.numero)&&d.numero>=1&&d.numero<=6&&typeof d.version==="string"&&d.version.length<=80)return json(200,{ok:true,numero:d.numero,version:d.version,cesion:d.cesion===true});
+  if(b.accion==="completar"&&d.registro_completo===true)return json(200,{ok:true,registro_completo:true,cesion:d.cesion===true});
   return fail(502,"Respuesta inválida.");
  }catch{return fail(502,"Registro no disponible temporalmente.");}
 });
+
