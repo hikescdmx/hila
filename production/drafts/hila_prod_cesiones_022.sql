@@ -1,5 +1,7 @@
 -- HILA prod 022: cesión por posición comercial, sin tocar pagos/cupos.
 begin;
+set local lock_timeout='5s';
+set local statement_timeout='90s';
 do $check$ begin
  if not exists(select 1 from public.hila_configuracion where id and ambiente='produccion')
  or to_regprocedure('public.hila_saldo_codigo_restituido_interno_prod(uuid,text)') is null then
@@ -19,12 +21,14 @@ create table public.hila_cesiones_prod(
  token_emitido_en timestamptz not null,
  expira_en timestamptz not null,
  completado_en timestamptz,
+ consentimiento_revocado_en timestamptz,
  revocado_en timestamptz,
  perfil jsonb,
  foreign key(reserva_id,salida_id,numero) references public.hila_lugares(reserva_id,salida_id,numero),
  check(aviso_en<=inicio_en-interval '48 hours' and aviso_en<=creado_en),
  check(expira_en>token_emitido_en and expira_en<=inicio_en),
  check((perfil is null)=(completado_en is null)),
+ check(consentimiento_revocado_en is null or (completado_en is not null and consentimiento_revocado_en>=completado_en)),
  check(perfil is null or jsonb_typeof(perfil)='object')
 );
 create unique index hila_cesion_posicion_actual on public.hila_cesiones_prod(reserva_id,salida_id,numero) where revocado_en is null;
@@ -121,7 +125,7 @@ returns jsonb language sql stable set search_path='' as $fn$
  select coalesce(jsonb_agg(jsonb_build_object('id',c.id,'numero',c.numero,'salida_id',c.salida_id,
  'estado',case when l.estado<>'activo' then 'cancelado' when c.completado_en is null then 'pendiente' else 'completado' end,
  'nombre',case when l.estado='activo' and c.completado_en is not null then concat_ws(' ',c.perfil->>'nombre',c.perfil->>'apellido') end,
- 'ficha_disponible',l.estado='activo' and c.completado_en is not null and exists(select 1 from public.hila_manager_usuarios u where u.usuario_id=p_usuario and u.activo and u.fichas_autorizadas)) order by c.numero,c.salida_id),'[]'::jsonb)
+ 'ficha_disponible',l.estado='activo' and c.completado_en is not null and c.consentimiento_revocado_en is null and exists(select 1 from public.hila_manager_usuarios u where u.usuario_id=p_usuario and u.activo and u.fichas_autorizadas)) order by c.numero,c.salida_id),'[]'::jsonb)
  from public.hila_cesiones_prod c join public.hila_lugares l on (l.reserva_id,l.salida_id,l.numero)=(c.reserva_id,c.salida_id,c.numero)
  where c.reserva_id=p_reserva_id and c.revocado_en is null;
 $fn$;
@@ -263,7 +267,7 @@ returns boolean language sql stable security definer set search_path='' as $fn$
  join public.fichas_salud f on f.participante_id=p.id and f.consentimiento_revocado_en is null
  join public.contactos_emergencia c on c.participante_id=p.id
  where p.id=p_participante_id and p.estado='completado' and r.estado='pagada'
- and public.hila_lugar_original_activo_prod(r.id,p.numero)) or exists(select 1 from public.hila_cesiones_prod c where c.id=p_participante_id and c.completado_en is not null and public.hila_cesion_activa_interno_prod(c.id)));
+ and public.hila_lugar_original_activo_prod(r.id,p.numero)) or exists(select 1 from public.hila_cesiones_prod c where c.id=p_participante_id and c.completado_en is not null and c.consentimiento_revocado_en is null and public.hila_cesion_activa_interno_prod(c.id)));
 $fn$;
 
 create or replace function public.hila_manager_ficha_prod(p_participante_id uuid,p_accion text)
@@ -278,7 +282,7 @@ begin
  'seguro_gastos_medicos',c.perfil->'seguro','experiencia_previa',c.perfil->>'experiencia','condicion_fisica',c.perfil->>'condicion','padecimientos_cirugias',c.perfil->>'padecimientos','alergias',c.perfil->>'alergias','estatura_cm',c.perfil->'altura','peso_kg',c.perfil->'peso','tipo_sangre',c.perfil->>'sangre',
  'contacto_emergencia',c.perfil->>'contacto_nombre','telefono_emergencia',c.perfil->>'contacto_celular','contacto_informado',true,
  'aviso_version',c.perfil->>'version','aviso_aceptado_en',c.completado_en,'consentimiento_version',c.perfil->>'version','consentimiento_otorgado_en',c.completado_en)
- into ficha from public.hila_cesiones_prod c where c.id=p_participante_id and c.completado_en is not null and public.hila_cesion_activa_interno_prod(c.id);
+ into ficha from public.hila_cesiones_prod c where c.id=p_participante_id and c.completado_en is not null and c.consentimiento_revocado_en is null and public.hila_cesion_activa_interno_prod(c.id);
  if found then
   insert into public.hila_cesion_ficha_auditoria_prod(usuario_id,cesion_id,accion) values(u,p_participante_id,p_accion);
   return jsonb_build_object('ok',true,'ambiente','produccion','ficha',ficha);
@@ -443,9 +447,11 @@ do $regresion$
 declare
  u uuid; hoy date:=(clock_timestamp() at time zone 'America/Mexico_City')::date;
  fecha date; v uuid; w uuid; i uuid:=gen_random_uuid(); rid uuid; pid uuid; cid uuid;
- x jsonb; ref text; o text; pay text; org text; old text; tok text; tok2 text; aviso timestamp;
+ x jsonb; q jsonb; ref text; o text; pay text; org text; old text; tok text; tok2 text; aviso timestamp;
+ j uuid:=gen_random_uuid(); rid2 uuid; caso1 uuid:=gen_random_uuid(); caso2 uuid:=gen_random_uuid(); sid uuid; codigo text:=replace(gen_random_uuid()::text,'-','')||replace(gen_random_uuid()::text,'-',''); cid2 uuid; config_original jsonb;
  perfil jsonb:='{"nombre":"Persona ficticia","apellido":"Regresion","correo":"test@example.invalid","celular":"0000000000","mayor":true,"privacidad":true,"salud":true,"emergencia":true,"marketing":false,"fotos":false,"seguro":false,"experiencia":"primera_vez","condicion":"regular","padecimientos":"","alergias":"","altura":null,"peso":null,"sangre":"desconocido","contacto_nombre":"Contacto ficticio","contacto_celular":"0000000001","version":"REGRESION-022"}';
 begin
+ select to_jsonb(c) into config_original from public.hila_configuracion c where id;
  begin
   select usuario_id into u from public.hila_manager_usuarios where activo and reembolsos_autorizados and fichas_autorizadas order by usuario_id limit 1;
   if u is null then raise exception 'Se requiere operador autorizado para regresión'; end if;
@@ -458,7 +464,7 @@ begin
   values('vf',fecha,fecha,4,100000,'abierta',true) returning id into v;
   insert into public.salidas(experiencia_id,fecha_salida,fecha_regreso,capacidad,precio_centavos,estado_publicacion,venta_habilitada)
   values('kay',fecha+1,fecha+1,4,100000,'abierta',true) returning id into w;
-  update public.hila_configuracion set ventas_habilitadas=true,cesiones_habilitadas=true,registro_habilitado=true,registro_version='REGRESION-022' where id;
+  update public.hila_configuracion set ventas_habilitadas=true,saldos_habilitados=true,cesiones_habilitadas=true,registro_habilitado=true,registro_version='REGRESION-022',politica_cancelacion_prod='comision_real',reembolsos_habilitados=true where id;
   x:=public.hila_preparar_checkout_prod(i,array[v,w],1,'Regresion cesion','qa@example.invalid',190000);
   if x->>'ok' is distinct from 'true' then raise exception 'Checkout de regresión'; end if;
   rid:=(x->>'reserva_id')::uuid;ref:=x->>'referencia_externa';o:='ORDREG'||upper(replace(i::text,'-',''));pay:='PAYREG'||upper(replace(i::text,'-',''));
@@ -491,16 +497,57 @@ begin
   x:=public.hila_manager_cesion_prod(rid,w,1,'06:00',clock_timestamp() at time zone 'America/Mexico_City','crear');
   if x->>'ok' is distinct from 'true' or public.hila_validar_invitacion_prod(old)->>'ok' is distinct from 'false' then raise exception 'El antiguo token no fue revocado';end if;
   if public.hila_ocupacion(v)<>1 or public.hila_ocupacion(w)<>1 then raise exception 'Inventario alterado';end if;
+  -- La cancelación después de ceder ambas salidas sigue imputada al comprador.
+  q:=public.hila_manager_cancelacion_prod(rid,array[v,w],array[1],'cliente',hoy,null,null,null,null,null,'saldo');
+  if q->>'total_estimado_centavos' is distinct from '190000' then raise exception 'Cotización tras cesión';end if;
+  x:=public.hila_manager_cancelacion_prod(rid,array[v,w],array[1],'cliente',hoy,caso1,190000,hoy,null,null,'saldo');
+  if x->>'estado' is distinct from 'preparado' then raise exception 'Cancelación tras cesión';end if;
+  x:=public.hila_manager_cancelacion_caso_prod(caso1,'iniciar');
+  x:=public.hila_cancelacion_datos_prod(caso1,true);
+  if x->>'enviar' is distinct from 'true' or x->>'importe_centavos' is distinct from '0' then raise exception 'Conciliación sintética no debe enviar dinero';end if;
+  x:=public.hila_cancelacion_aplicar_fuentes_prod(caso1,null,0,codigo);
+  if x->>'estado' is distinct from 'aplicado' or public.hila_ocupacion(v)<>0 or public.hila_ocupacion(w)<>0 or public.hila_manager_ficha_disponible_prod(cid,u) then raise exception 'Cancelación no libera el lugar cedido';end if;
+  select id into strict sid from public.hila_saldos_prod where cancelacion_id=caso1;
+  if public.hila_saldo_importe_disponible_interno_prod(sid)<>190000 then raise exception 'Saldo original incorrecto';end if;
+  -- Compra íntegramente con saldo, cesión de su único lugar, registro y restitución.
+  x:=public.hila_saldo_preparar_checkout_interno_prod(j,array[v],1,'Regresion cesion','qa@example.invalid',100000,codigo,100000);
+  if x->>'ok' is distinct from 'true' then raise exception 'Checkout con saldo';end if;
+  rid2:=(x->>'reserva_id')::uuid;
+  x:=public.hila_saldo_confirmar_total_interno_prod(j);
+  if x->>'ok' is distinct from 'true' or public.hila_saldo_importe_disponible_interno_prod(sid)<>90000 then raise exception 'Confirmación saldo total';end if;
+  x:=public.hila_emitir_acceso_organizador_prod(rid2);org:=x->>'token';
+  x:=public.hila_emitir_invitacion_prod(org,1);old:=x->>'token';
+  if old is null then raise exception 'Invitación de compra con saldo';end if;
+  x:=public.hila_manager_cesion_prod(rid2,v,1,'06:00',clock_timestamp() at time zone 'America/Mexico_City','crear');tok2:=x->>'token';cid2:=(x->>'id')::uuid;
+  if x->>'ok' is distinct from 'true' or tok2 is null or public.hila_ocupacion(v)<>1 or public.hila_saldo_importe_disponible_interno_prod(sid)<>90000
+  or public.hila_validar_invitacion_prod(old)->>'ok' is distinct from 'false' or exists(select 1 from public.pagos where reserva_id=rid2) then raise exception 'Cesión de saldo total alteró reserva o crédito';end if;
+  x:=public.hila_completar_perfil_prod(tok2,perfil);
+  if x->>'cesion' is distinct from 'true' or not public.hila_manager_ficha_disponible_prod(cid2,u) then raise exception 'Ficha cesión saldo';end if;
+  update public.hila_cesiones_prod set consentimiento_revocado_en=clock_timestamp() where id=cid2;
+  if public.hila_manager_ficha_disponible_prod(cid2,u) or public.hila_manager_ficha_prod(cid2,'consultar')->>'ok' is distinct from 'false' then raise exception 'Ficha con consentimiento revocado visible';end if;
+  q:=public.hila_manager_cancelacion_prod(rid2,array[v],array[1],'cliente',hoy,null,null,null,null,null,'reembolso');
+  if q->>'saldo_restituido_centavos' is distinct from '100000' or q->>'reembolso_mp_base_centavos' is distinct from '0' then raise exception 'Restitución de saldo tras cesión';end if;
+  x:=public.hila_manager_cancelacion_prod(rid2,array[v],array[1],'cliente',hoy,caso2,100000,hoy,null,null,'reembolso');
+  if x->>'estado' is distinct from 'preparado' then raise exception 'Preparación restitución';end if;
+  x:=public.hila_manager_cancelacion_caso_prod(caso2,'iniciar');
+  x:=public.hila_cancelacion_datos_prod(caso2,true);
+  if x->>'enviar' is distinct from 'true' or x->>'importe_centavos' is distinct from '0' then raise exception 'Conciliación sintética no debe enviar dinero';end if;
+  x:=public.hila_cancelacion_aplicar_fuentes_prod(caso2,null,0,replace(gen_random_uuid()::text,'-','')||replace(gen_random_uuid()::text,'-',''));
+  if x->>'estado' is distinct from 'aplicado' or public.hila_saldo_importe_disponible_interno_prod(sid)<>190000 or public.hila_ocupacion(v)<>0 or public.hila_manager_ficha_disponible_prod(cid2,u) then raise exception 'Restitución o cupo final incorrecto';end if;
   raise exception using errcode='PZ022',message='ROLLBACK_REGRESION_022';
  exception when sqlstate 'PZ022' then
   if sqlerrm<>'ROLLBACK_REGRESION_022' then raise;end if;
  end;
  if exists(select 1 from public.hila_configuracion where cesiones_habilitadas)
  or exists(select 1 from public.hila_cesiones_prod)
- or exists(select 1 from public.reservas where id=rid)
+ or exists(select 1 from public.reservas where id in(rid,rid2))
+ or exists(select 1 from public.hila_saldos_prod where id=sid)
+ or (select to_jsonb(c) from public.hila_configuracion c where id) is distinct from config_original
  or exists(select 1 from public.salidas where id in(v,w)) then raise exception 'Regresión no revertida';end if;
 end $regresion$;
 commit;
 select 'HILA PROD: cesiones verificadas (sin activar)' resultado,
  (select cesiones_habilitadas from public.hila_configuracion where id) cesiones_habilitadas,
- (select count(*) from public.hila_cesiones_prod) cesiones;
+ (select count(*) from public.hila_cesiones_prod) cesiones,
+ (select ventas_habilitadas from public.hila_configuracion where id) ventas_habilitadas,
+ (select saldos_habilitados from public.hila_configuracion where id) saldos_habilitados;
