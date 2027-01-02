@@ -40,7 +40,26 @@ No concede ningún RPC al navegador ni a service_role.
 - No se debe instalar el borrador ni activar la función: aún faltan el endpoint
   protegido por Turnstile, UI, entrega segura del código de saldo, conciliación
   de las cancelaciones con dos fuentes y regresión efectiva.
-- Pendiente decisión comercial: si una compra realizada con saldo se cancela después
-  de la fecha de vencimiento del crédito original, no se debe reiniciar la vigencia
-  ni convertir ese crédito a efectivo automáticamente. Definir si cabe excepción
-  cuando HILA cancela antes de activar.
+- Decisión comercial aprobada: si la compra se cancela por HILA después de vencer
+  el crédito original, emitir exclusivamente la porción de crédito recuperable con
+  seis meses nuevos desde la aplicación de la cancelación. Si el cliente cancela,
+  la porción de crédito conserva su vigencia original (si venció, no se reactiva).
+  No convertir saldo a efectivo. Si el crédito todavía es válido, se restituye
+  al mismo código con su vigencia original en ambos casos.
+- Borrador `drafts/hila_prod_saldo_cancelacion_fuentes.sql`: cálculo acumulativo
+  por fuente sin diferencias de redondeo, comisión limitada a la porción
+  de dinero, restitución auditada y emisión excepcional por HILA. El dinero
+  originalmente pagado por MP puede convertirse en crédito nuevo si la solución
+  elegida es saldo, sujeto a la política. Las devoluciones externas se limitan
+  al cobro comprobado, y su financiación se concilia por separado.
+- `drafts/hila_prod_saldo_fuentes.test.mjs`: ocho pruebas ejecutadas del modelo
+  de referencia, incluyendo todas las particiones de centavos hasta 60.
+  La regresión SQL incluida aún debe ejecutarse en PostgreSQL.
+- Integración pendiente: ampliar columnas/restricciones del caso para guardar
+  fuentes separadas, permitir compra solo saldo sin pago_id ficticio, incluir
+  solo reembolsos externos en historial enviado al proveedor, revalidar vigencia
+  al aplicar, y llamar al libro dentro de la misma transacción que aplica el
+  caso. Nunca enviar a MP el importe comercial total de un pago mixto.
+  La emisión de códigos nuevos debe quedar ligada a notificación segura con
+  recuperación controlada. No instalar borradores ni activar ventas/saldo
+  hasta completar la integración.
