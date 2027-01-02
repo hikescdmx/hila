@@ -48,7 +48,7 @@ function validate(o,q,after){
   const paid=cents(p.paid_amount);
   const m=p.payment_method?.installments??null;
   if(p.status!=="processed"||!(sum>0?p.status_detail==="partially_refunded":p.status_detail==="accredited")||
-   paid!==q.pagado_cliente_centavos||m!==q.mensualidades||(paid>q.precio_original_centavos&&!(p.payment_method?.type==="credit_card"&&Number.isInteger(m)&&m>=2&&m<=12))||
+   paid!==q.pagado_cliente_centavos||m!==q.mensualidades||(paid>q.precio_original_centavos&&!(p.payment_method?.type==="credit_card"&&Number.isInteger(m)&&m>=2&&m<=24))||
    !(cents(o.total_paid_amount)===paid||o.total_paid_amount==null&&paid===q.precio_original_centavos))return null;
   return {payment:p,multiple:ps.length>1};
  }

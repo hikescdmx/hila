@@ -50,7 +50,7 @@ function approval(o,s){
     ![o.refunds,o.chargebacks,o.transactions?.refunds,o.transactions?.chargebacks,...ps.flatMap(t=>[t.refunds,t.chargebacks])].every(noEntries)||
     cents(p.amount)!==s.total_centavos||paid===null||paid<s.total_centavos||
     (inst!==null&&(!Number.isInteger(inst)||inst<1||inst>120))||
-    (paid>s.total_centavos&&!(credit&&Number.isInteger(inst)&&inst>=2&&inst<=12))||
+    (paid>s.total_centavos&&!(credit&&Number.isInteger(inst)&&inst>=2&&inst<=24))||
     !(totalPaid===paid||o.total_paid_amount==null&&paid===s.total_centavos)||
     !(p.confirmed_amount==null||cents(p.confirmed_amount)===s.total_centavos||cents(p.confirmed_amount)===paid))return null;
   return {p_pago_id:p.id,p_importe_centavos:s.total_centavos,p_pagado_cliente_centavos:paid,p_mensualidades:inst,p_tarjeta_credito:credit};

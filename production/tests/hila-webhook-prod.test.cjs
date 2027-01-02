@@ -28,11 +28,14 @@ async function req({id=orderId,type='order',valid=true,offset=0,body={}}={}){
  [status,d]=await req({id:'ORDTST123'});assert.equal(status,200);assert.equal(d.ignorada,true);assert.equal(calls.length,0);
  [status,d]=await req({type:'payment'});assert.equal(status,200);assert.equal(calls.length,0);
  [status,d]=await req({body:{status:'failed',total_amount:'1'}});assert.equal(status,200);assert.equal(d.confirmada,true);assert.equal(calls.length,3);
+ for(const months of [6,9,12,18,24]){order.transactions.payments[0].payment_method.installments=months;[status,d]=await req();assert.equal(status,200);assert.equal(d.confirmada,true);assert.equal(JSON.parse(calls[2].options.body).p_mensualidades,months);}
+ order.transactions.payments[0].payment_method.installments=25;[status,d]=await req();assert.equal(status,409);assert.equal(calls.length,2);
+ order.transactions.payments[0].payment_method.installments=3;
  snapshot.orden_id=null;[status,d]=await req();assert.equal(status,200);assert.equal(d.confirmada,true);assert.equal(calls.length,4);assert.ok(calls[2].url.endsWith('/hila_asociar_orden_prod'));
  snapshot.orden_id=orderId;order.transactions.payments.push({...order.transactions.payments[0],id:'PAYXYZ'});[status,d]=await req();assert.equal(status,409);assert.equal(calls.length,2);
  order.transactions.payments.pop();order.status='canceled';[status,d]=await req();assert.equal(status,200);assert.equal(d.requiere_revision,true);assert.equal(calls.length,2);
  order.status='processed';order.external_reference='unrelated';[status,d]=await req();assert.equal(status,200);assert.equal(d.ignorada,true);assert.equal(calls.length,1);
  order.external_reference=ref;order.status='expired';order.total_paid_amount='0.00';order.transactions={payments:[]};[status,d]=await req();assert.equal(status,200);assert.equal(d.liberada,true);assert.equal(calls.length,3);
  order.transactions={payments:[{status:'processing',paid_amount:'0.00'}]};[status,d]=await req();assert.equal(d.requiere_revision,true);assert.equal(calls.length,2);
- assert.ok(!logs.join('').includes(secret));console.log('PASS: 11 signed webhook scenarios with mock API, no external network');
+ assert.ok(!logs.join('').includes(secret));console.log('PASS: 17 signed webhook scenarios with mock API, no external network');
 })().catch(e=>{console.error(e);process.exitCode=1});

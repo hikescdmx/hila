@@ -43,7 +43,9 @@ for(const mail of [
  r=await run({q:{importe_centavos:0}});assert.equal(r.body.estado,'aplicado');assert.equal(r.posts,0);assert.equal(r.applies,1);
  const financed={...orig,total_paid_amount:'23.00',transactions:{payments:[{...orig.transactions.payments[0],paid_amount:'23.00',payment_method:{type:'credit_card',installments:3}}]}};
  r=await run({q:{pagado_cliente_centavos:2300,mensualidades:3},first:financed,after:withRefs(financed,[ref('REF123','23.00')],true)});assert.equal(r.body.estado,'aplicado');assert.equal(r.body.importe_mp_centavos,2300);
- for(const months of [6,12]){const fin={...financed,transactions:{payments:[{...financed.transactions.payments[0],payment_method:{type:'credit_card',installments:months}}]}};r=await run({q:{pagado_cliente_centavos:2300,mensualidades:months},first:fin,after:withRefs(fin,[ref('REF123','23.00')],true)});assert.equal(r.body.estado,'aplicado');}
+ for(const months of [6,9,12,18,24]){const fin={...financed,transactions:{payments:[{...financed.transactions.payments[0],payment_method:{type:'credit_card',installments:months}}]}};r=await run({q:{pagado_cliente_centavos:2300,mensualidades:months},first:fin,after:withRefs(fin,[ref('REF123','23.00')],true)});assert.equal(r.body.estado,'aplicado');}
+ const invalid={...financed,transactions:{payments:[{...financed.transactions.payments[0],payment_method:{type:'credit_card',installments:25}}]}};
+ r=await run({q:{pagado_cliente_centavos:2300,mensualidades:25},first:invalid});assert.equal(r.status,409);assert.equal(r.posts,0);
  r=await run({q:{pagado_cliente_centavos:2300,mensualidades:3,importe_centavos:1000},first:financed,after:withRefs(financed,[ref('REF123','10.00')])});assert.equal(r.body.estado,'aplicado');
  r=await run({initial:'solicitado',first:withRefs(orig,[ref('REF123','20.00')],true)});assert.equal(r.body.estado,'aplicado');assert.equal(r.posts,0);
  r=await run({after:withRefs(orig,[ref('REF123','10.00')],true)});assert.equal(r.body.estado,'revision');assert.equal(r.applies,0);
@@ -53,5 +55,5 @@ for(const mail of [
  r=await run({claim:false});assert.equal(r.posts,0);assert.equal(r.body.estado,'revision');
  r=await run({failPost:true,after:orig});assert.equal(r.body.estado,'revision');assert.equal(r.posts,1);assert.equal(r.applies,0);
  r=await run({accion:'consultar'});assert.equal(r.posts,0);assert.equal(r.body.estado,'preparado');
- console.log('16 cancellation mock tests + 3 email rendering scenarios passed; no external calls');
+ console.log('20 cancellation mock tests + 3 email rendering scenarios passed; no external calls');
 })().catch(e=>{console.error(e);process.exit(1)});

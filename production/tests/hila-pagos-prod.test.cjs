@@ -35,6 +35,8 @@ async function req(body,auth=key){calls=[];const r=await handler(new Request('ht
  order.transactions.payments.push({...order.transactions.payments[0],id:'PAY02XYZ'});[status,d]=await req({accion:'verificar',intento_id:id});assert.equal(d.confirmada,false);assert.equal(calls.length,2);
  order.transactions.payments.pop();order.external_reference='wrong';[status,d]=await req({accion:'verificar',intento_id:id});assert.equal(status,409);assert.equal(calls.length,2);
  order.external_reference=ref;order.transactions.payments[0].payment_method.installments=1;[status,d]=await req({accion:'verificar',intento_id:id});assert.equal(d.confirmada,false);assert.equal(calls.length,2);
+ for(const months of [6,9,12,18,24]){order.transactions.payments[0].payment_method.installments=months;[status,d]=await req({accion:'verificar',intento_id:id});assert.equal(d.confirmada,true);assert.equal(calls.length,3);assert.equal(JSON.parse(calls[2].options.body).p_mensualidades,months);}
+ order.transactions.payments[0].payment_method.installments=25;[status,d]=await req({accion:'verificar',intento_id:id});assert.equal(d.confirmada,false);assert.equal(calls.length,2);
  order={...order,status:'created',status_detail:'created',total_paid_amount:'0.00',transactions:{payments:[]},checkout_url:'https://www.mercadopago.com.mx/checkout/v1/redirect?order_id='+orderId};
  s={...s,orden_id:null,estado:'preparado'};env.HILA_PROD_ORDERS_READY='true';
  [status,d]=await req({accion:'crear',intento_id:id,salidas:[sid],cantidad:2,total_centavos:2071000,nombre:'Nombre ejemplo',correo:'qa@example.invalid'});assert.equal(status,201);assert.equal(d.checkout_url,order.checkout_url);assert.equal(calls.length,5);
@@ -42,5 +44,5 @@ async function req(body,auth=key){calls=[];const r=await handler(new Request('ht
  s={...s,orden_id:orderId,estado:'orden_creada'};order={...order,status:'expired',status_detail:'expired',total_paid_amount:'0.00',transactions:{payments:[]}};
  [status,d]=await req({accion:'verificar',intento_id:id});assert.equal(d.estado,'liberado');assert.equal(calls.length,3);
  order.total_paid_amount='1.00';[status,d]=await req({accion:'verificar',intento_id:id});assert.equal(d.confirmada,false);assert.equal(calls.length,2);
- console.log('PASS: 12 mocked checks, no external requests');
+ console.log('PASS: 18 mocked checks, no external requests');
 })().catch(e=>{console.error(e);process.exitCode=1});
