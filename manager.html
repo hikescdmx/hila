@@ -775,6 +775,244 @@
 #summary-view #email-test,
 #summary-view #mp-check-status,
 #summary-view #email-check-status {display:none!important}
+
+/* HILA Manager | Acabado visual: acciones pill, asistencia y cancelaciones. */
+:root {
+  --mgr-charcoal:#352C39;
+  --mgr-plum:#684765;
+  --mgr-clay:#A55241;
+  --mgr-ivory:#F7F4F1;
+  --mgr-line:#e8e0de;
+  --mgr-muted:#71666f;
+  --mgr-soft:#f0e8f1;
+  --mgr-clay-soft:#f8eae2;
+}
+/* Únicamente presentación. Las acciones, el foco y los estados nativos se conservan. */
+button,
+a.btn,
+.btn,
+input[type="button"],
+input[type="submit"] {border-radius:999px!important}
+button:focus-visible,a.btn:focus-visible {outline-color:#a972a1!important}
+#login .btn,#catalog-view .btn:not(.secondary),#sheet .btn:not(.secondary),
+#report-dialog .btn:not(.secondary),dialog:not(#report-dialog) .btn:not(.secondary) {
+  background:var(--mgr-plum);color:#fff;border:1px solid var(--mgr-plum)
+}
+#catalog-view .btn.secondary,#sheet .btn.secondary,#report-dialog .btn.secondary,
+dialog:not(#report-dialog) .btn.secondary {
+  background:#fff;color:var(--mgr-plum);border:1px solid #decedf
+}
+#catalog-view .btn:not(.secondary):not(:disabled):hover,#sheet .btn:not(.secondary):not(:disabled):hover,
+#report-dialog .btn:not(.secondary):not(:disabled):hover,dialog:not(#report-dialog) .btn:not(.secondary):not(:disabled):hover {background:#553953}
+#dashboard .nav-menu button.active {box-shadow:inset 3px 0 #d6af98}
+#report-dialog {color:var(--mgr-charcoal);border-color:var(--mgr-line)}
+#report-dialog h2,#report-dialog label {color:var(--mgr-charcoal)}
+#report-dialog .report-sub,#report-dialog .report-caption {color:var(--mgr-muted)}
+#report-dialog::backdrop,dialog:not(#report-dialog)::backdrop {background:#352c3970}
+#report-dialog .report-sensitive input {accent-color:var(--mgr-plum)}
+/* Asistencia: la tabla y los estados son la fuente visible, sin los tres KPIs repetidos. */
+:is(#summary-view,#cancel-sheet) .attendance-card .att-kpis {display:none!important}
+:is(#summary-view,#cancel-sheet) .attendance-card {
+  padding:14px 15px 15px;
+  margin:0 0 12px;
+  background:white;
+  color:var(--mgr-charcoal);
+  border:1px solid var(--mgr-line);
+  border-radius:14px;
+  box-shadow:none;
+}
+:is(#summary-view,#cancel-sheet) .attendance-card .att-head {margin:0 0 12px;align-items:center}
+:is(#summary-view,#cancel-sheet) .attendance-card .att-head h3 {font-size:16px!important;font-weight:750;letter-spacing:-.025em;color:var(--mgr-charcoal)}
+:is(#summary-view,#cancel-sheet) .attendance-card .att-table-scroll {border:1px solid var(--mgr-line);border-radius:11px;scrollbar-color:#c4a9c4 #f5eeef}
+:is(#summary-view,#cancel-sheet) .attendance-card .att-table-scroll:focus-visible {outline-color:#a972a1}
+:is(#summary-view,#cancel-sheet) .attendance-card table.att-table {font-size:13px;background:white}
+:is(#summary-view,#cancel-sheet) .attendance-card .att-table th,
+:is(#summary-view,#cancel-sheet) .attendance-card .att-table td {padding:10px 14px;border-bottom:1px solid #eee7e5;min-width:130px;vertical-align:middle}
+:is(#summary-view,#cancel-sheet) .attendance-card .att-table thead th {
+  background:#f4efef;color:var(--mgr-charcoal);font-weight:700;
+  border-bottom:1px solid var(--mgr-line);font-size:12px
+}
+:is(#summary-view,#cancel-sheet) .attendance-card .att-table thead th strong {font-size:13px;color:var(--mgr-charcoal);font-weight:750}
+:is(#summary-view,#cancel-sheet) .attendance-card .att-table thead th small {font-size:11px;color:var(--mgr-muted);margin-top:3px}
+:is(#summary-view,#cancel-sheet) .attendance-card .att-table .att-trip-count {
+  background:#e9ddec;color:#5a3d58;border:1px solid #e1d2e4;border-radius:999px;
+  padding:3px 8px;margin-top:5px;font-size:10px
+}
+:is(#summary-view,#cancel-sheet) .attendance-card .att-table th:first-child {
+  width:25%;min-width:155px;max-width:260px;box-shadow:1px 0 0 #eee7e5;
+}
+:is(#summary-view,#cancel-sheet) .attendance-card .att-table .att-profile-col {width:18%;min-width:110px}
+:is(#summary-view,#cancel-sheet) .attendance-card .att-table tbody th {background:white;color:var(--mgr-charcoal)}
+:is(#summary-view,#cancel-sheet) .attendance-card .att-table tbody tr:nth-child(even) td,
+:is(#summary-view,#cancel-sheet) .attendance-card .att-table tbody tr:nth-child(even) th {background:#fcfaf9}
+:is(#summary-view,#cancel-sheet) .attendance-card .att-table tbody tr:hover td,
+:is(#summary-view,#cancel-sheet) .attendance-card .att-table tbody tr:hover th {background:#faf6fa}
+:is(#summary-view,#cancel-sheet) .attendance-card .att-table tbody tr:last-child td,
+:is(#summary-view,#cancel-sheet) .attendance-card .att-table tbody tr:last-child th {border-bottom:0}
+:is(#summary-view,#cancel-sheet) .attendance-card .att-avatar {width:33px;height:33px;background:#eee4ef;color:#684765;border:1px solid #e1d3e3;border-radius:50%}
+:is(#summary-view,#cancel-sheet) .attendance-card .att-person {gap:9px}
+:is(#summary-view,#cancel-sheet) .attendance-card .att-person b {font-size:13px;font-weight:700;line-height:1.35;white-space:normal;overflow-wrap:anywhere}
+:is(#summary-view,#cancel-sheet) .attendance-card .att-person small {color:var(--mgr-muted);font-size:11px;line-height:1.4}
+:is(#summary-view,#cancel-sheet) .attendance-card .att-cell {min-width:0;padding:5px 10px;border-radius:999px;line-height:1.25;font-size:11px}
+:is(#summary-view,#cancel-sheet) .attendance-card .att-cell.active {background:#eee4ef;color:#654766}
+:is(#summary-view,#cancel-sheet) .attendance-card .att-cell.cancelled {background:#faebe7;color:#984838}
+:is(#summary-view,#cancel-sheet) .attendance-card .att-cell.releasing,
+:is(#summary-view,#cancel-sheet) .attendance-card .att-cell.review,
+:is(#summary-view,#cancel-sheet) .attendance-card .att-cell.registration {background:#faebdc;color:#87532e}
+:is(#summary-view,#cancel-sheet) .attendance-card td .att-note {margin:5px 0 3px;font-size:11px;line-height:1.35;color:var(--mgr-muted);overflow-wrap:anywhere}
+:is(#summary-view,#cancel-sheet) .attendance-card .att-ficha:not(:disabled) {
+  border:1px solid #ded0df;background:#fff;color:var(--mgr-plum);min-height:32px;padding:5px 11px
+}
+:is(#summary-view,#cancel-sheet) .attendance-card .att-ficha:not(:disabled):hover {background:var(--mgr-soft)}
+:is(#summary-view,#cancel-sheet) .attendance-card .att-ficha:disabled {border-color:#ede7e5;background:#f5f2f1;color:#897f85}
+:is(#summary-view,#cancel-sheet) .attendance-card td .btn {min-height:32px;padding:6px 12px;font-size:11px;line-height:1.3;margin:4px 0 0;white-space:normal}
+:is(#summary-view,#cancel-sheet) .attendance-card td .btn.secondary {background:white;color:var(--mgr-plum);border:1px solid #ded0df}
+:is(#summary-view,#cancel-sheet) .attendance-card td .btn:not(.secondary) {background:var(--mgr-plum);color:white}
+:is(#summary-view,#cancel-sheet) .attendance-card td .btn.secondary:hover {background:var(--mgr-soft)}
+/* Cancelaciones: paleta consistente, resumen financiero en franja compacta. */
+#cancel-sheet {
+  --ink:var(--mgr-charcoal);
+  --muted:var(--mgr-muted);
+  --line:var(--mgr-line);
+  --blue:var(--mgr-plum);
+  --green:var(--mgr-plum);
+  background:#352c3982;
+  backdrop-filter:blur(3px);
+}
+#cancel-sheet article {
+  width:min(1180px,100%);
+  height:min(92dvh,900px);
+  color:var(--mgr-charcoal);
+  background:var(--mgr-ivory);
+  border-radius:21px;
+  box-shadow:0 24px 75px #352c3940;
+}
+#cancel-sheet .sheet-head {padding:15px 24px;gap:12px;background:white;border-color:var(--mgr-line)}
+#cancel-sheet h2 {font-size:clamp(21px,2.5vw,26px);color:var(--mgr-charcoal);letter-spacing:-.04em}
+#cancel-sheet .eyebrow {font-size:10px;color:#887481;letter-spacing:.08em}
+#cancel-sheet .qa-pill {background:#faebdf;border:1px solid #eddbcb;color:#845332;font-size:11px}
+#cancel-sheet #cancel-close {color:var(--mgr-plum);border-color:#dfd2df;min-height:36px;padding:8px 14px}
+#cancel-content {padding:18px 24px 26px}
+#cancel-content>h3:first-child {margin:0 0 12px;color:#756a73;font-size:12px;line-height:1.4;font-weight:650;overflow-wrap:anywhere}
+/* Solo la sección inicial de importes; no cambia la cotización ni sus totales. */
+#cancel-content>.cancel-summary:has(>.cancel-total) {
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(min(108px,100%),1fr));
+  gap:8px;
+  align-items:stretch;
+  padding:0;
+  margin:0 0 14px;
+  border:0;
+  border-radius:0;
+  background:transparent;
+}
+#cancel-content>.cancel-summary:has(>.cancel-total)>.cancel-total {
+  display:flex;
+  flex-direction:column;
+  align-items:flex-start;
+  justify-content:space-between;
+  gap:7px;
+  min-width:0;
+  min-height:82px;
+  margin:0;
+  padding:10px 10px 11px;
+  border:1px solid var(--mgr-line);
+  background:white;
+  border-radius:11px;
+}
+#cancel-content>.cancel-summary:has(>.cancel-total)>.cancel-total span {font-size:11px;line-height:1.3;color:var(--mgr-muted);font-weight:650;overflow-wrap:anywhere}
+#cancel-content>.cancel-summary:has(>.cancel-total)>.cancel-total strong {display:block;font-size:clamp(15px,1.65vw,21px);line-height:1.15;letter-spacing:-.04em;color:var(--mgr-charcoal);font-weight:760;overflow-wrap:anywhere;white-space:normal}
+#cancel-content>.cancel-summary:has(>.cancel-total)>.cancel-total:last-child {background:var(--mgr-plum);border-color:var(--mgr-plum)}
+#cancel-content>.cancel-summary:has(>.cancel-total)>.cancel-total:last-child span {color:#f3e7f1}
+#cancel-content>.cancel-summary:has(>.cancel-total)>.cancel-total:last-child strong {color:white}
+#cancel-content>.cancel-summary:not(:has(>.cancel-total)) {background:#fff;border:1px solid var(--mgr-line);border-radius:13px;padding:14px 16px;margin:12px 0}
+#cancel-content>.cancel-summary:not(:has(>.cancel-total))>.btn {width:auto;max-width:100%;margin-top:6px}
+#cancel-sheet .cancel-summary h3,#cancel-sheet .cancel-history>h3 {color:var(--mgr-charcoal);font-size:16px;letter-spacing:-.02em}
+#cancel-sheet .cancel-layout {grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:14px;margin-top:14px;align-items:start}
+#cancel-sheet .cancel-form,#cancel-sheet .cancel-preview,#cancel-sheet .cancel-case {
+  background:white;border:1px solid var(--mgr-line);border-radius:14px;padding:16px;box-shadow:none
+}
+#cancel-sheet .cancel-form {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px 12px}
+#cancel-sheet .cancel-form>h3,#cancel-sheet .cancel-form>fieldset,#cancel-sheet .cancel-form>p {grid-column:1/-1;margin:0}
+#cancel-sheet .cancel-form>h3,#cancel-sheet .cancel-preview>h3 {font-size:16px;font-weight:750;line-height:1.35;letter-spacing:-.025em}
+#cancel-sheet .cancel-form>fieldset {padding:8px 0 0;border-color:var(--mgr-line);min-width:0}
+#cancel-sheet .cancel-form legend {font-size:12px;color:var(--mgr-charcoal);font-weight:700}
+#cancel-sheet .cancel-form>label {display:grid;gap:4px;align-content:start;min-width:0;font-size:12px;font-weight:680;margin:0;line-height:1.35}
+#cancel-sheet .cancel-form>label>input,#cancel-sheet .cancel-form>label>select {word-break:normal;min-width:0;width:100%;min-height:40px;box-sizing:border-box;margin:0;padding:9px 11px;font-size:13px;border:1px solid #e1d5de;border-radius:9px;color:var(--mgr-charcoal);background:#fff}
+#cancel-sheet .cancel-form .choice {border:1px solid #e9e1df;border-radius:10px;padding:9px 11px;min-height:41px;margin:5px 0 0;background:white;gap:9px;font-size:12px;line-height:1.4}
+#cancel-sheet .cancel-form .choice:has(input:checked) {background:#f2eaf3;border-color:#d9c7db}
+#cancel-sheet .cancel-form .choice:has(input:disabled) {opacity:.65}
+#cancel-sheet .cancel-form .choice input {accent-color:var(--mgr-plum);width:17px;height:17px;flex:none}
+#cancel-sheet .cancel-form .choice:last-child {border-bottom:1px solid #e9e1df}
+#cancel-sheet .cancel-form .choice:last-child:has(input:checked) {border-bottom-color:#d9c7db}
+#cancel-sheet .cancel-form .notice {color:var(--mgr-muted);font-size:11px;line-height:1.5}
+#cancel-sheet .cancel-preview {position:sticky;top:76px}
+#cancel-sheet .cancel-preview>h3 {margin-bottom:8px}
+#cancel-sheet .btn {background:var(--mgr-plum);color:#fff;border:1px solid var(--mgr-plum);font-size:13px;min-height:37px;padding:9px 14px;line-height:1.35}
+#cancel-sheet .btn.secondary {background:white;color:var(--mgr-plum);border:1px solid #dfd1df}
+#cancel-sheet .btn:not(.secondary):not(:disabled):hover {background:#51394e}
+#cancel-sheet .btn.secondary:not(:disabled):hover {background:var(--mgr-soft)}
+#cancel-sheet .btn:disabled {cursor:not-allowed;opacity:.55}
+#cancel-sheet .btn:focus-visible,#cancel-sheet select:focus-visible,#cancel-sheet input:focus-visible,#cancel-sheet summary:focus-visible {outline:3px solid #a972a1;outline-offset:2px}
+#cancel-sheet .cancel-summary .cancel-total {background:#f1e9f2;border:1px solid #e1d2e3;border-radius:12px;padding:13px;margin:0 0 10px}
+#cancel-sheet .cancel-summary .cancel-total span {font-size:12px;color:#624460;line-height:1.4;font-weight:680}
+#cancel-sheet .cancel-summary .cancel-total strong {color:#51394e;font-size:clamp(22px,2.5vw,30px);line-height:1.2;margin-top:3px}
+#cancel-sheet .cancel-summary .cancel-total.confirmed {background:#f0e8f1;border-color:#e1d2e3}
+#cancel-sheet .cancel-summary .cancel-total.confirmed span,#cancel-sheet .cancel-summary .cancel-total.confirmed strong {color:#51394e}
+#cancel-sheet .cancel-summary .cancel-total.provisional {background:#faebe0;border-color:#eddbcc}
+#cancel-sheet .cancel-summary .cancel-total.provisional span,#cancel-sheet .cancel-summary .cancel-total.provisional strong {color:#93503d}
+#cancel-sheet .cancel-summary dl {margin:10px 0;padding-bottom:10px;gap:7px 10px;border-color:var(--mgr-line)}
+#cancel-sheet .cancel-summary dt {font-size:12px;color:var(--mgr-muted);line-height:1.35}
+#cancel-sheet .cancel-summary dd {font-size:12px;line-height:1.35;color:var(--mgr-charcoal);font-weight:700;text-align:right;overflow-wrap:anywhere}
+#cancel-sheet .cancel-preview .notice {font-size:11px;line-height:1.45;color:var(--mgr-muted)}
+#cancel-sheet .cancel-history {margin-top:20px;gap:10px}
+#cancel-sheet .cancel-case h3 {color:var(--mgr-charcoal);font-size:14px;margin:0 0 5px;letter-spacing:-.025em}
+#cancel-sheet .cancel-case>strong {display:block;font-size:19px;font-weight:750;letter-spacing:-.035em;color:var(--mgr-charcoal);margin-top:5px;overflow-wrap:anywhere}
+#cancel-sheet .cancel-case .notice {color:var(--mgr-muted);font-size:12px;margin:3px 0;line-height:1.45}
+#cancel-sheet .cancel-case .btn {margin:7px 6px 0 0}
+#cancel-sheet .cancel-case .discard-btn {color:var(--mgr-clay);border-color:#edcec5}
+#cancel-sheet .cancel-top {background:var(--mgr-charcoal)}
+#cancel-sheet .cancel-top p,#cancel-sheet .cancel-top small {color:#e1d3df}
+#cancel-sheet .cancel-progress>div.is-done {color:var(--mgr-plum);border-color:#a88aa7}
+#cancel-sheet .is-done .progress-dot {background:var(--mgr-soft);color:var(--mgr-plum)}
+#cancel-sheet .refund-info,#cancel-sheet .refund-confirm {background:#f4eef4;border-color:#e3d5e4;color:var(--mgr-charcoal)}
+#cancel-sheet .refund-info h4,#cancel-sheet .refund-confirm strong,#cancel-sheet details summary {color:var(--mgr-plum)}
+#cancel-sheet .refund-feedback,#cancel-sheet .base-info {background:var(--mgr-soft);color:#60425f;border-color:#e3d5e4}
+#cancel-sheet .refund-feedback[data-tone=good] {background:var(--mgr-soft);color:#60425f}
+#cancel-sheet .refund-feedback[data-tone=error] {background:#fcebe7;color:#a13e2b}
+#cancel-sheet .refund-feedback[data-tone=warning],#cancel-sheet .catalog-note {background:#faebdf;color:#845332}
+#cancel-sheet .plan-tag.good {background:var(--mgr-soft);color:#60425f}
+#cancel-sheet #cancel-status:not(:empty) {border-color:var(--mgr-line);color:var(--mgr-charcoal);padding:12px 24px}
+@media(max-width:760px){
+  #cancel-sheet {padding:0}
+  #cancel-sheet article {width:100%;height:100dvh;border-radius:0;scrollbar-gutter:auto}
+  #cancel-sheet .sheet-head {padding:13px 14px}
+  #cancel-content {padding:13px 14px 22px}
+  #cancel-sheet .cancel-layout {grid-template-columns:minmax(0,1fr);gap:12px}
+  #cancel-sheet .cancel-preview {position:static}
+  #cancel-sheet .cancel-form {grid-template-columns:minmax(0,1fr)}
+  #cancel-sheet .cancel-form,#cancel-sheet .cancel-preview,#cancel-sheet .cancel-case {padding:13px}
+  #cancel-sheet #cancel-status:not(:empty) {padding:12px 14px}
+  :is(#summary-view,#cancel-sheet) .attendance-card {padding:11px}
+  :is(#summary-view,#cancel-sheet) .attendance-card .att-table th,
+  :is(#summary-view,#cancel-sheet) .attendance-card .att-table td {padding:9px 9px;min-width:117px}
+  :is(#summary-view,#cancel-sheet) .attendance-card .att-table th:first-child {width:auto;min-width:140px;max-width:175px}
+  :is(#summary-view,#cancel-sheet) .attendance-card .att-table .att-profile-col {width:auto;min-width:110px}
+  :is(#summary-view,#cancel-sheet) .attendance-card .att-avatar {width:28px;height:28px}
+  :is(#summary-view,#cancel-sheet) .attendance-card .att-person {gap:6px}
+}
+@media(max-width:560px){
+  #cancel-content>.cancel-summary:has(>.cancel-total) {grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+  #cancel-content>.cancel-summary:has(>.cancel-total)>.cancel-total {min-height:70px;padding:10px}
+  #cancel-content>.cancel-summary:has(>.cancel-total)>.cancel-total strong {font-size:19px}
+}
+@media(max-height:650px){#cancel-sheet .cancel-preview {position:static}}
+
+@media(max-width:370px){
+  #cancel-sheet .sheet-head {flex-wrap:wrap;gap:7px}
+  #cancel-sheet .head-actions {width:100%;justify-content:space-between}
+  #cancel-sheet .qa-pill {display:inline-flex}
+}
 </style></head><body>
 <section id="login" class="login"><div class="login-art"><span style="font-size:13px;letter-spacing:.16em;font-weight:bold">HILA MANAGER</span><h1>Tu operación,<br>en un solo lugar.</h1><p>Gestiona las aventuras que hacen posible salir a vivirlo.</p></div><div class="login-form"><div><img class="brand" src="hila-email-logo.png" alt="HILA"><h2>Acceso administrativo</h2><p class="muted">Inicia sesión con tu cuenta de operador autorizada.</p><span class="eyebrow">Producción</span><label for="email">Correo</label><input id="email" type="email" autocomplete="username" maxlength="254"><label for="password">Contraseña</label><input id="password" type="password" autocomplete="current-password" maxlength="256"><button id="signin" class="btn">Iniciar sesión</button><p id="login-error" class="error" role="alert"></p><p class="notice">Acceso exclusivo para operadores autorizados.</p></div></div></section>
 <section id="dashboard" class="shell" hidden><aside class="side"><img class="brand" src="hila-email-logo.png" alt="HILA"><div><h2>HILA Manager</h2><small>Producción</small></div><nav class="nav-menu" aria-label="Módulos de administración"><button id="nav-summary" class="active" aria-current="page">Resumen y reservas</button><button id="nav-catalog">Experiencias</button></nav><button id="logout" class="btn">Cerrar sesión</button></aside><main class="main"><section id="summary-view" aria-labelledby="summary-title">
