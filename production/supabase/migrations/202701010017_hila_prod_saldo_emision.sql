@@ -151,7 +151,11 @@ begin
   x:=public.hila_saldo_retener_interno_prod(k,tok,180001);if x->>'ok' is distinct from 'false' then raise exception 'Sobregiro aceptado'; end if;
   x:=public.hila_saldo_retener_interno_prod(k,tok,180000);if x->>'ok' is distinct from 'true' or public.hila_saldo_importe_disponible_interno_prod(sid)<>0 then raise exception 'Remanente incorrecto'; end if;
   -- Fixture de expiracion conciliada: no se libera saldo simplemente por reloj.
-  update public.hila_checkout_intentos set estado='liberado' where id=k;
+  ref:='hila-prod-'||k::text;o:='ORDREG'||upper(replace(k::text,'-',''));
+  x:=public.hila_asociar_orden_prod(k,o,ref,580000);
+  if x->>'ok' is distinct from 'true' then raise exception 'Fixture asociacion de orden para liberacion'; end if;
+  x:=public.hila_liberar_checkout_prod(k,o,ref,580000,'expired');
+  if x->>'ok' is distinct from 'true' then raise exception 'Fixture conciliacion de orden expirada'; end if;
   x:=public.hila_saldo_finalizar_interno_prod(k,'liberado');
   if x->>'estado' is distinct from 'liberado' or public.hila_saldo_importe_disponible_interno_prod(sid)<>180000 then raise exception 'Liberacion incorrecta'; end if;
   update public.hila_saldos_prod set emitido_en=now()-interval '7 months',expira_en=(((now()-interval '7 months') at time zone 'America/Mexico_City')+interval '6 months') at time zone 'America/Mexico_City' where id=sid;
