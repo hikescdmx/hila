@@ -36,7 +36,7 @@ alter table public.hila_cancelaciones_prod add constraint hila_cancelacion_fuent
  end);
 create or replace function public.hila_cancelacion_cotizar_interno_prod(p_reserva_id uuid,p_salidas uuid[],p_numeros integer[],p_motivo text,p_fecha date,p_comision integer,p_evidencia text,p_solucion text)
 returns jsonb language plpgsql stable set search_path='' as $fn$
-declare r public.reservas%rowtype; activos jsonb; anterior public.hila_cancelaciones_prod%rowtype; q jsonb; devuelto bigint; retenido bigint; fee bigint:=0; registrada public.hila_comisiones_cancelacion_prod%rowtype; prueba public.hila_comisiones_reporte_prod%rowtype; saldo integer:=0; efectivo integer; fuentes jsonb; bruto integer; hoy date:=(now() at time zone 'America/Mexico_City')::date;
+declare r public.reservas%rowtype; activos jsonb; anterior public.hila_cancelaciones_prod%rowtype; q jsonb; devuelto bigint; retenido bigint; fee bigint:=0; registrada public.hila_comisiones_cancelacion_prod%rowtype; prueba public.hila_comisiones_reporte_prod%rowtype; saldo integer:=0; efectivo integer; fuentes jsonb; v_bruto_elegible integer; hoy date:=(now() at time zone 'America/Mexico_City')::date;
 begin
  select * into r from public.reservas where id=p_reserva_id and estado='pagada';
  if not found or not public.hila_reserva_liquidada_interno_prod(r.id)
@@ -87,13 +87,13 @@ begin
  from na where exists(select 1 from jsonb_array_elements(q->'lineas') x where (x->>'salida_id')::uuid=na.salida_id and (x->>'participante')::integer=na.numero and (x->>'dias')::integer>=15);
  fee:=least(fee,(q->>'total_estimado_centavos')::bigint);
  end if;
- bruto:=(q->>'total_estimado_centavos')::integer;
+ v_bruto_elegible:=(q->>'total_estimado_centavos')::integer;
  if saldo>0 then
-  fuentes:=public.hila_saldo_cotizar_fuentes_interno_prod(r.id,bruto,fee::integer,p_solucion,p_motivo,statement_timestamp());
+  fuentes:=public.hila_saldo_cotizar_fuentes_interno_prod(r.id,v_bruto_elegible,fee::integer,p_solucion,p_motivo,statement_timestamp());
   fee:=(fuentes->>'comision_centavos')::integer;
  else
-  fuentes:=jsonb_build_object('reembolso_mp_base_centavos',case when p_solucion='saldo' then 0 else bruto-fee end,
-   'saldo_nuevo_centavos',case when p_solucion='saldo' then bruto else 0 end,'saldo_restituido_centavos',0,'saldo_vencido_centavos',0,'saldo_renovado_centavos',0);
+  fuentes:=jsonb_build_object('reembolso_mp_base_centavos',case when p_solucion='saldo' then 0 else v_bruto_elegible-fee end,
+   'saldo_nuevo_centavos',case when p_solucion='saldo' then v_bruto_elegible else 0 end,'saldo_restituido_centavos',0,'saldo_vencido_centavos',0,'saldo_renovado_centavos',0);
  end if;
  return q||fuentes||jsonb_build_object('precio_mp_centavos',efectivo,'saldo_usado_centavos',saldo,'fecha_calculo',hoy,'fecha_aviso',p_fecha,'devuelto_previo_centavos',devuelto,
  'comision_centavos',fee,'comision_original_centavos',case when efectivo>0 and p_solucion='reembolso' and p_motivo='cliente' and exists(select 1 from jsonb_array_elements(q->'lineas') x where (x->>'dias')::integer>=15) then p_comision else null end,
