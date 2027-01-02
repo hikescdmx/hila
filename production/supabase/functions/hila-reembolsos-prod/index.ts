@@ -80,7 +80,13 @@ function renderCancellation(mail){
  const creditLines=[...(credit?[["Nuevo saldo HILA",mx(credit)],["Vigencia",date(mail.saldo_expira_en)],["Código privado",mail.codigo]]:[]),
   ...(restored?[["Saldo devuelto a tu código anterior",mx(restored)],["Vigencia original",date(mail.saldo_vigencia_original)]]:[]),
   ...(lapsed?[["Saldo original vencido",mx(lapsed)]]:[])];
- const creditNote=credit||restored?"Usa tu código privado y el mismo correo al reservar en hilasav.mx. Conserva el remanente hasta su vencimiento.":"";
+ const creditNote=[
+  ...(credit?["Para utilizar tu nuevo saldo HILA, guarda el código privado de este correo."]:[]),
+  ...(restored?[credit
+   ?"Para el saldo recuperado, utiliza el mismo código privado que recibiste cuando se emitió ese saldo. Su vigencia original no cambia."
+   :"¡Tu saldo está disponible de nuevo! No necesitas un código nuevo: utiliza el mismo código privado que recibiste cuando se emitió este saldo. Su vigencia original no cambia."]:[]),
+  ...(credit||restored?["Al reservar en hilasav.mx, usa el mismo correo de tu compra original. Puedes conservar el saldo que no utilices hasta su vencimiento."]:[])
+ ].join(" ");
  const subject="HILA · Tu cancelación fue confirmada";
  const text="Tu cancelación ha sido procesada.\nOrden: "+mail.orden_id+"\nLugares cancelados: "+mail.lugares+"\nDevolución al medio de pago: "+amount+".\n"+note+"\n"+creditLines.map(([l,v])=>l+": "+v).join("\n")+"\n"+creditNote+"\nSi tienes dudas, contacta a HILA.\nHILA · Sal a vivirlo.";
  const html=`<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tu cancelación fue confirmada</title></head>
