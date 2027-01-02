@@ -22,3 +22,25 @@ No concede ningún RPC al navegador ni a service_role.
 - Cesión por lugar/experiencia: actualmente participantes son únicos por número de reserva y fichas se ligan al participante, no al lugar. Evitar reemplazar todo un paquete cuando se cede una sola actividad. Modelar vínculo por lugar, revocar invitación afectada, proteger fichas/consentimientos y emitir nuevo acceso. La fecha actual sólo tiene día: definir hora real de inicio o usar un límite conservador hasta que esté disponible; no inventar hora.
 - Probar en entorno sin dinero real: 100% saldo, saldo parcial + MP, remanente, caducidad, duplicados, callback tardío, cancelaciones de pago mixto, cesión de una actividad de un paquete, permisos, descuentos; compatibilidad de MP hasta 24 mensualidades.
 - Mantener ventas cerradas hasta validar lo anterior.
+
+
+## Avance del borrador de checkout (sin desplegar)
+- `drafts/hila_prod_saldo_checkout_018.sql`: cotización privada por código y correo,
+  precio después del descuento, separación exacta en centavos entre saldo, cobro externo
+  y remanente. Confirmación de saldo total sin fila MP, mixta por la diferencia,
+  elegibilidad de registro/correos y datos desglosados para Manager.
+- Las rutas heredadas de asociación, confirmación y liberación rechazan intentos
+  que tengan una aplicación de saldo. La integración futura debe dirigirlos a la
+  ruta específica. Las funciones nuevas siguen sin permisos de ejecución externos.
+- `drafts/hila_prod_saldo_checkout_regresion.sql`: escenarios sintéticos para una
+  emisión de 5800, canje de 4000 sin MP, remanente 1800, pago mixto de 4000 a
+  24 mensualidades, liberación por expiración de orden y reintentos. Incluye
+  bloqueo de cotización ajena y del importe obsoleto, verificación de fichas y cola
+  de correos. Pendiente ejecutar en PostgreSQL aislado, no en producción.
+- No se debe instalar el borrador ni activar la función: aún faltan el endpoint
+  protegido por Turnstile, UI, entrega segura del código de saldo, conciliación
+  de las cancelaciones con dos fuentes y regresión efectiva.
+- Pendiente decisión comercial: si una compra realizada con saldo se cancela después
+  de la fecha de vencimiento del crédito original, no se debe reiniciar la vigencia
+  ni convertir ese crédito a efectivo automáticamente. Definir si cabe excepción
+  cuando HILA cancela antes de activar.
