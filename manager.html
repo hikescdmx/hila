@@ -877,6 +877,17 @@ async function openProdRefund(r,btn){
   const fin=el('div','cancel-summary');
   function detail(label,value){const row=el('div','cancel-total');row.append(el('span','',label),el('strong','',typeof value==='number'?mxMoney(value):value));fin.append(row);}
   detail('Precio original HILA',d.total_centavos);detail('Total financiado / pagado a Mercado Pago',d.pagado_cliente_centavos);if(d.mensualidades>1)detail('Mensualidades',String(d.mensualidades));detail('Devuelto por HILA',d.devuelto_centavos);detail('Importe HILA después de devoluciones',d.saldo_hila_centavos);root.append(fin,attendanceCard(d,summaryPeople(r)));
+  const feePanel=el('div','cancel-summary'),feeStatus=el('p','notice',d.comision_automatica?'Comisión verificada: '+mxMoney(d.comision_automatica.importe_centavos):'Consulta la comisión original registrada por Mercado Pago. No realiza devoluciones.');
+  feePanel.append(el('h3','','Comisión de Mercado Pago'),feeStatus);
+  const feeLookup=makeAction('Consultar comisión en Mercado Pago',async()=>{
+   if(cancelBusy||seq!==cancelSeq)return;cancelBusy=true;feeLookup.disabled=true;feeStatus.textContent='Consultando reporte de cobros…';
+   try{
+    const f=await api({accion:'comision_reporte_prod',reserva_id:r.id});if(seq!==cancelSeq)return;
+    if(f.estado==='verificado'){await rebuild();return;}
+    feeStatus.textContent=f.estado==='pendiente'?'Mercado Pago está preparando el reporte. Consulta de nuevo en unos minutos.':f.estado==='configuracion'?'El reporte no está configurado con los campos necesarios. Puedes capturar la comisión comprobada manualmente.':'El reporte no pudo conciliar la comisión. Verifica el comprobante; no se cambió ningún importe.';
+   }catch(e){if(seq===cancelSeq)feeStatus.textContent=e.message;}
+   finally{if(seq===cancelSeq){cancelBusy=false;feeLookup.disabled=false;}}
+  });if(!d.comision_automatica)feePanel.append(feeLookup);root.append(feePanel);
   const cases=Array.isArray(d.casos)?d.casos:[],pending=cases.find(c=>['preparado','solicitado'].includes(c.estado_caso));
   const action=async(c,operacion)=>{
    if(cancelBusy||seq!==cancelSeq)return;
@@ -899,7 +910,7 @@ async function openProdRefund(r,btn){
    const date=el('input');date.type='date';date.min=d.fecha_pago;date.max=d.hoy;date.value=d.hoy;makeField('Fecha del aviso',date);
    const fee=el('input');fee.type='number';fee.min='0';fee.max=String(d.total_centavos/100);fee.step='0.01';fee.placeholder='Importe exacto MXN';
    const feeLabel=makeField('Comisión original comprobada (MXN)',fee),evidence=el('input');evidence.maxLength=150;evidence.placeholder='Referencia del cobro / comprobante';const evLabel=makeField('Referencia de la comisión',evidence);
-   if(d.comision_registrada){fee.value=(d.comision_registrada.importe_centavos/100).toFixed(2);evidence.value=d.comision_registrada.evidencia;fee.readOnly=true;evidence.readOnly=true;}
+   const verificable=d.comision_registrada||d.comision_automatica;if(verificable){fee.value=(verificable.importe_centavos/100).toFixed(2);evidence.value=verificable.evidencia;fee.readOnly=true;evidence.readOnly=true;}
    const feeNote=el('p','notice','No uses 4% fijo. Consulta el detalle del cobro en Mercado Pago e indica la comisión aplicable verificada. Registra 0 solo si comprobaste que no corresponde.');form.append(feeNote);
    form.append(el('p','notice','Saldo HILA: el canje de créditos todavía requiere habilitación; no se emitirán saldos desde este módulo.'));
    const params=()=>({reserva_id:r.id,salidas:sal.filter(x=>x.checked).map(x=>x.value),numeros:num.filter(x=>x.checked).map(x=>Number(x.value)),motivo:motive.value,solucion:solution.value,fecha_aviso:date.value,comision:feeLabel.hidden||!fee.value?null:Math.round(Number(fee.value)*100),evidencia:feeLabel.hidden||!evidence.value.trim()?null:evidence.value.trim()});

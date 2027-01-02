@@ -84,6 +84,88 @@ function renderCancellation(mail){
  return {subject,text,html};
 }
 
+// Reporte de cobros: lee únicamente los campos económicos necesarios. No persiste CSV ni PII.
+const REPORT="/v1/reporting/operations/activities_collection";
+const requiredFeeFields=["external_reference","operation_id","status","operation_type","transaction_amount","mercadopago_fee","marketplace_fee","shipping_cost","coupon_fee","net_received_amount","installments","financing_fee","sub_unit"];
+const recordUUID=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
+function csvRows(raw,sep){
+ const rows=[];let row=[],val="",quoted=false,closed=false;
+ for(let i=0;i<raw.length;i++){
+  const c=raw[i];
+  if(quoted){if(c==='"'){if(raw[i+1]==='"'){val+='"';i++;}else{quoted=false;closed=true;}}else val+=c;continue;}
+  if(c===sep){row.push(val);val="";closed=false;}
+  else if(c==="\n"||c==="\r"){if(c==="\r"&&raw[i+1]==="\n")i++;row.push(val);if(row.some(x=>x!==""))rows.push(row);row=[];val="";closed=false;}
+  else if(c==='"'&&val===""&&!closed)quoted=true;
+  else{if(closed||c==='"')throw Error("CSV");val+=c;}
+  if(val.length>100000||row.length>250||rows.length>20000)throw Error("CSV limits");
+ }
+ if(quoted)throw Error("CSV unclosed");
+ row.push(val);if(row.some(x=>x!==""))rows.push(row);
+ return rows;
+}
+function parseFeeReport(raw,s){
+ const key=x=>{const t=x.trim().replace(/^\uFEFF/,"");return /\(([a-z_]+)\)$/.exec(t)?.[1]||t;};
+ let matches=[];
+ for(const sep of [";",",","\t"]){
+  try{const rows=csvRows(raw,sep);if(!rows.length)continue;const h=rows[0].map(key);
+   if(requiredFeeFields.every(k=>h.filter(x=>x===k).length===1))matches.push({rows,h});
+  }catch{}
+ }
+ if(matches.length!==1)return null;
+ const {rows,h}=matches[0],col=k=>h.indexOf(k);
+ const candidates=rows.slice(1).filter(r=>r[col("external_reference")]===s.referencia);
+ if(candidates.length!==1||candidates[0].length!==h.length)return null;
+ const row=candidates[0],get=k=>row[col(k)].trim();
+ const money=k=>{let v=get(k);if(!/^-?\d{1,10}(?:[.,]\d{1,2})?$/.test(v))return null;const sign=v.startsWith("-")?-1:1;v=v.replace(/^-/,"").replace(",",".");const n=cents(v);return n==null?null:sign*n;};
+ const amount=money("transaction_amount"),fee=money("mercadopago_fee"),net=money("net_received_amount");
+ if(get("operation_type")!=="regular_payment"||!["approved","refunded"].includes(get("status"))||get("sub_unit").toLowerCase()!=="checkout pro"||
+ !/^\d{1,20}$/.test(get("operation_id"))||amount!==s.total_centavos||fee===null||net===null||Math.abs(fee)>amount||
+ net!==amount-Math.abs(fee)||!["marketplace_fee","shipping_cost","coupon_fee","financing_fee"].every(k=>money(k)===0)||
+ !/^\d{1,3}$/.test(get("installments"))||Number(get("installments"))!==s.mensualidades)return null;
+ return {importe_centavos:Math.abs(fee),operacion:get("operation_id")};
+}
+async function consultarComision(rpc,token,id){
+ const call=(accion,extra={})=>rpc("hila_comision_reporte_prod",{p_reserva_id:id,p_accion:accion,...extra});
+ const state=await call("consultar");
+ const out=(estado,extra={})=>json(200,{ok:true,ambiente:"produccion",estado,...extra});
+ if(state.estado==="verificado")return out("verificado",{importe_centavos:state.importe_centavos,evidencia:state.evidencia});
+ if(state.estado==="revision")return out("revision");
+ const get=async(path,opts={})=>fetch(MP+path,{method:opts.method||"GET",headers:{Authorization:"Bearer "+token,...(opts.body?{"Content-Type":"application/json"}:{})},...(opts.body?{body:JSON.stringify(opts.body)}:{}),redirect:"error",signal:AbortSignal.timeout(9000)});
+ if(state.estado==="nuevo"){
+  // Never overwrite merchant report configurations or activate scheduled notifications.
+  const cfg=await get(REPORT+"/config");
+  if(!cfg.ok)return out("configuracion");
+  const d=(await cfg.json())?.documents?.data;
+  if(!Array.isArray(d?.columns)||!requiredFeeFields.every(k=>d.columns.some(c=>c?.key===k)))return out("configuracion");
+  const claim=await call("reclamar");if(claim.enviar!==true)return out("pendiente");
+  try{
+   const created=await get(REPORT+"/statements",{method:"POST",body:{file_format:"application/csv",filters:{creation_date:{range:{gte:state.desde,lte:state.hasta}}}}});
+   if(!created.ok){await call("revision");return out("revision");}
+   const data=await created.json();
+   if(!recordUUID.test(data?.record_id||"")){await call("revision");return out("revision");}
+   await call("asociar",{p_reporte_id:data.record_id});
+   return out("pendiente");
+  }catch{try{await call("revision");}catch{}return out("revision");}
+ }
+ if(state.estado==="solicitando")return out("pendiente");
+ if(state.estado!=="pendiente"||!recordUUID.test(state.reporte_id||""))return out("revision");
+ const path=REPORT+"/statements/"+encodeURIComponent(state.reporte_id);
+ const st=await get(path);if(!st.ok)return out("pendiente");
+ const data=await st.json();
+ const reportStatus=data.status;
+ if(reportStatus==="pending")return out("pendiente");
+ if(reportStatus==="empty"||reportStatus==="failed"){await call("revision");return out("revision");}
+ if(data.id!==state.reporte_id||reportStatus!=="available")return out("revision");
+ const download=await get(path+"/download?format=CSV");if(download.status===409)return out("pendiente");if(!download.ok)return out("revision");
+ const reader=download.body?.getReader();if(!reader)return out("revision");
+ let size=0,raw="";const dec=new TextDecoder("utf-8",{fatal:true});
+ try{for(;;){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>2000000){await reader.cancel();return out("revision");}raw+=dec.decode(value,{stream:true});}raw+=dec.decode();}catch{return out("revision");}
+ const fee=parseFeeReport(raw,state);
+ if(!fee){await call("revision");return out("revision");}
+ const verified=await call("verificar",{p_reporte_id:state.reporte_id,p_operacion:fee.operacion,p_importe:fee.importe_centavos});
+ return verified.estado==="verificado"?out("verificado",{importe_centavos:verified.importe_centavos,evidencia:verified.evidencia}):out("revision");
+}
+
 Deno.serve(async request=>{
  if(request.method!=="POST")return fail(405,"Método no permitido.");
  const internal=Deno.env.get("HILA_PROD_EDGE_KEY")||"",token=Deno.env.get("MP_PROD_ACCESS_TOKEN")||"";
@@ -93,8 +175,9 @@ Deno.serve(async request=>{
  if(!key.startsWith("sb_secret_"))return fail(503,"Servidor no configurado.");
  try{
   const raw=await request.text();if(raw.length>1024)return fail(400,"Solicitud inválida.");
-  const b=JSON.parse(raw);if(!b||Object.keys(b).length!==2||!UUID.test(b.id)||!["consultar","iniciar"].includes(b.accion))return fail(400,"Solicitud inválida.");
+  const b=JSON.parse(raw);if(!b||Object.keys(b).length!==2||!UUID.test(b.id)||!["consultar","iniciar","comision"].includes(b.accion))return fail(400,"Solicitud inválida.");
   const rpc=async(n,body)=>{const r=await fetch(PROJECT+"/rest/v1/rpc/"+n,{method:"POST",headers:{apikey:key,"Content-Type":"application/json"},body:JSON.stringify(body),redirect:"error",signal:AbortSignal.timeout(8000)});if(!r.ok)throw Error("RPC");const d=await r.json();if(d?.ok!==true||d.ambiente!=="produccion")throw Error("RPC");return d;};
+  if(b.accion==="comision")return await consultarComision(rpc,token,b.id);
   const q=await rpc("hila_cancelacion_datos_prod",{p_id:b.id,p_reclamar:false});
   if(q.id!==b.id||!realOrder(q.orden_id)||!realPayment(q.pago_id)||!/^hila-prod-[0-9a-f-]{36}$/.test(q.referencia_externa)||
   ![q.importe_centavos,q.precio_original_centavos,q.pagado_cliente_centavos,q.devuelto_previo_centavos].every(Number.isSafeInteger)||q.importe_centavos<0||q.precio_original_centavos<=0||q.pagado_cliente_centavos<q.precio_original_centavos||q.devuelto_previo_centavos<0||q.devuelto_previo_centavos+q.importe_centavos>q.precio_original_centavos||!Array.isArray(q.previos)||!q.previos.every(x=>refOK(x.referencia)&&Number.isSafeInteger(x.importe)&&x.importe>0))return fail(409,"Caso inválido.");

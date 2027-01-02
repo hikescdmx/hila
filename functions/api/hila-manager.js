@@ -65,6 +65,18 @@ export async function onRequest({request,env}){
    if(!['clave_configurada','destinatario_prueba_configurado','despacho_habilitado'].every(k=>typeof d[k]==='boolean')||!['pendientes','aceptados','revision'].every(k=>Number.isSafeInteger(d[k])&&d[k]>=0))return fail(502,'Respuesta inválida.');
    return reply(200,{ok:true,clave_configurada:d.clave_configurada,destinatario_prueba_configurado:d.destinatario_prueba_configurado,despacho_habilitado:d.despacho_habilitado,pendientes:d.pendientes,aceptados:d.aceptados,revision:d.revision});
   }
+  if(b.accion==='comision_reporte_prod'&&Object.keys(b).length===2&&UUID.test(b.reserva_id||'')){
+   const p=await send('/rest/v1/rpc/hila_manager_cancelacion_contexto_prod',{p_reserva_id:b.reserva_id},auth);
+   if(!p.ok)return fail(p.status===401?401:p.status===403?403:502,'No se pudo autorizar la consulta.');
+   const d=await p.json();if(d?.ok!==true||d.ambiente!=='produccion')return fail(403,'Acceso no autorizado.');
+   const shared=env.HILA_PROD_EDGE_KEY||'';if(shared.length<40)return fail(503,'Configuración privada pendiente.');
+   const e=await send('/functions/v1/hila-reembolsos-prod',{id:b.reserva_id,accion:'comision'},{...base,'x-hila-internal-key':shared},55000);
+   if(!e.ok)return fail(502,'No se pudo consultar la comisión. Usa la comprobación manual si es necesario.');
+   const v=await e.json();
+   if(v?.ok!==true||v.ambiente!=='produccion'||!['verificado','pendiente','revision','configuracion'].includes(v.estado))return fail(502,'Respuesta de reporte no válida.');
+   if(v.estado==='verificado'&&(!Number.isSafeInteger(v.importe_centavos)||v.importe_centavos<0||v.importe_centavos>d.total_centavos||typeof v.evidencia!=='string'||v.evidencia.length>150))return fail(502,'Comisión no válida.');
+   return reply(200,v);
+  }
   if(['cancelacion_cotizar_prod','cancelacion_guardar_prod'].includes(b.accion)){
    const save=b.accion==='cancelacion_guardar_prod',date=/^\d{4}-\d{2}-\d{2}$/;
    const fields=['accion','reserva_id','salidas','numeros','motivo','fecha_aviso','comision','evidencia','solucion',...(save?['id','total_esperado','fecha_calculo']:[])];
